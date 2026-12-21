@@ -5,31 +5,19 @@ import 'package:get/get.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../../core/constants/app_assets.dart';
+import '../tracker/store.dart';
 import 'model/habit_models.dart';
 
 class LottieController extends GetxController with GetTickerProviderStateMixin {
-  final categories = [
-    Categories(modeName: 'default', lottieResource: AppAssets.trophyLottie),
-    Categories(modeName: 'Dev', lottieResource: AppAssets.developerLottie),
-    Categories(modeName: 'med', lottieResource: AppAssets.stressLottie),
-    Categories(
-      modeName: 'workout',
-      lottieResource: AppAssets.gymWeightLiftLottie,
-    ),
-    Categories(modeName: 'reading', lottieResource: AppAssets.readingLottie),
-    Categories(
-      modeName: 'morning',
-      lottieResource: AppAssets.coffeeMorningLottie,
-    ),
-    Categories(modeName: 'night', lottieResource: AppAssets.aimHitLottie),
-    Categories(modeName: 'mini 01', lottieResource: AppAssets.success01Lottie),
-    Categories(modeName: 'mini 02', lottieResource: AppAssets.success04Lottie),
-    Categories(modeName: 'mini 03', lottieResource: AppAssets.success03Lottie),
-  ];
+  final categories = Categories.defaults;
   late final selected = categories.first.obs;
   final step = 0.obs;
+  final pressed = false.obs;
+  Timer? _release;
   final busy = false.obs;
   final loading = false.obs;
+  final todayDone = false.obs;
+  final streak = 0.obs;
   final _animations = <AnimationController>[];
   final _players = <String, AudioPlayer>{};
 
@@ -45,11 +33,29 @@ class LottieController extends GetxController with GetTickerProviderStateMixin {
   late final habit = _animation(4000);
   late final celebration = _animation(4000);
   late final points = _animation(3000);
+  late final streakPulse = _animation(500);
   late final ripple = _animation(1000);
   late final confetti = _animation(1000);
   late final loader = _animation(2000);
   late final arrow = _animation(1000);
   late final tiles = List.generate(5, (i) => _animation(i == 4 ? 2000 : 900));
+
+  @override
+  void onInit() {
+    super.onInit();
+    unawaited(refreshProgress());
+  }
+
+  Future<void> refreshProgress() async {
+    try {
+      final store = await HabitStore.open();
+      if (isClosed) return;
+      todayDone.value = store.isDoneToday(selected.value.modeName);
+      streak.value = store.streakForMode(selected.value.modeName);
+    } catch (error) {
+      debugPrint('Could not load habit progress: $error');
+    }
+  }
 
   Future<void> _sound(String asset) async {
     if (isClosed) return;
@@ -104,6 +110,7 @@ class LottieController extends GetxController with GetTickerProviderStateMixin {
     loading.value = true;
     _reset();
     selected.value = category;
+    unawaited(refreshProgress());
     habit.duration = Duration(seconds: category.modeName == 'reading' ? 5 : 4);
     try {
       await loader.forward(from: .4).orCancel;
@@ -117,11 +124,39 @@ class LottieController extends GetxController with GetTickerProviderStateMixin {
     }
   }
 
+  Future<void> _recordCompletion(String mode, DateTime day) async {
+    try {
+      final previousStreak = streak.value;
+      final store = await HabitStore.open();
+      await store.completeMode(mode, day);
+      await refreshProgress();
+      if (!isClosed && streak.value > previousStreak) {
+        streakPulse.forward(from: 0);
+      }
+    } catch (error) {
+      debugPrint('Could not save $mode: $error');
+      if (!isClosed && Get.context != null) {
+        Get.snackbar(
+          'Check-in not saved',
+          'Please try again or check the habit in your tracker.',
+        );
+      }
+    }
+  }
+
   Future<void> reward() async {
     if (isClosed || busy.value) return;
     busy.value = true;
+    final category = selected.value;
+    final completesHabit = !category.isMini || step.value == tiles.length - 1;
     try {
-      final mini = selected.value.isMini;
+      pressed.value = true;
+      _release?.cancel();
+      _release = Timer(
+        const Duration(milliseconds: 220),
+        () => pressed.value = false,
+      );
+      final mini = category.isMini;
       confetti.forward(from: 0);
       unawaited(
         _sound(
@@ -136,12 +171,15 @@ class LottieController extends GetxController with GetTickerProviderStateMixin {
         final tile = tiles[step.value++];
         tile.animateTo(.8);
         if (step.value == tiles.length) {
-          celebration.forward(from: 0);
+          await celebration.forward(from: 0).orCancel;
         } else {
-          arrow.forward(from: 0);
+          await arrow.forward(from: 0).orCancel;
         }
         await Future<void>.delayed(const Duration(milliseconds: 800));
         if (!isClosed) unawaited(_sound(AppAssets.sfxMiniEarnSound));
+        if (completesHabit && !isClosed) {
+          await _recordCompletion(category.modeName, DateTime.now());
+        }
         return;
       }
 
@@ -149,14 +187,23 @@ class LottieController extends GetxController with GetTickerProviderStateMixin {
       unawaited(_sound(AppAssets.sfxUpVolumeRise));
       await Future<void>.delayed(const Duration(milliseconds: 950));
       if (isClosed) return;
-      habit.forward(from: 0);
-      celebration.forward(from: 0);
+      final habitAnimation = habit.forward(from: 0).orCancel;
+      final celebrationAnimation = celebration.forward(from: 0).orCancel;
       unawaited(_sound(AppAssets.sfxEarn));
       await Future<void>.delayed(const Duration(milliseconds: 500));
       if (isClosed) return;
-      points.forward(from: 0);
-      await Future<void>.delayed(const Duration(milliseconds: 4500));
-      if (!isClosed) _reset();
+      final pointsAnimation = points.forward(from: 0).orCancel;
+      await Future.wait([
+        habitAnimation,
+        celebrationAnimation,
+        pointsAnimation,
+      ]);
+      if (!isClosed) {
+        _reset();
+        if (completesHabit) {
+          await _recordCompletion(category.modeName, DateTime.now());
+        }
+      }
     } finally {
       if (!isClosed) busy.value = false;
     }
@@ -164,6 +211,7 @@ class LottieController extends GetxController with GetTickerProviderStateMixin {
 
   @override
   void onClose() {
+    _release?.cancel();
     for (final animation in _animations) {
       animation.dispose();
     }
