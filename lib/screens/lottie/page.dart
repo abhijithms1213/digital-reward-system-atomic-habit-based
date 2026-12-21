@@ -14,6 +14,7 @@ class LottiePage extends GetView<LottieController> {
   Widget build(BuildContext context) {
     final c = controller;
     return Scaffold(
+      backgroundColor: Colors.white,
       body: SafeArea(
         child: Stack(
           children: [
@@ -100,62 +101,215 @@ class LottiePage extends GetView<LottieController> {
               ),
             ),
             Positioned(
-              bottom: 32,
+              bottom: 40,
               left: 0,
               right: 0,
               child: Center(
                 child: Obx(() {
                   final mini = c.selected.value.isMini;
-                  return ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      fixedSize: const Size(200, 88),
-                      elevation: 12,
-                      backgroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(30),
+                  return Semantics(
+                    button: true,
+                    enabled: !c.busy.value,
+                    label: !mini
+                        ? 'Complete habit'
+                        : c.step.value == 5
+                        ? 'Reset tasks'
+                        : 'Complete task ${c.step.value + 1}/5',
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTapDown: c.busy.value
+                          ? null
+                          : (_) => c.pressed.value = true,
+                      onTapCancel: () => c.pressed.value = false,
+                      onTap: c.busy.value ? null : c.reward,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 100),
+                        width: 200,
+                        height: 100,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(30),
+                          boxShadow: c.pressed.value
+                              ? null
+                              : const [
+                                  BoxShadow(
+                                    blurRadius: 30,
+                                    offset: Offset(-28, -28),
+                                    color: Colors.white,
+                                  ),
+                                  BoxShadow(
+                                    blurRadius: 30,
+                                    offset: Offset(28, 28),
+                                    color: Colors.black45,
+                                  ),
+                                ],
+                        ),
                       ),
-                    ),
-                    onPressed: c.busy.value ? null : c.reward,
-                    child: Text(
-                      !mini
-                          ? 'Complete habit'
-                          : c.step.value == 5
-                          ? 'Reset tasks'
-                          : 'Complete task ${c.step.value + 1}/5',
                     ),
                   );
                 }),
               ),
             ),
             Positioned(
-              top: 4,
-              right: 8,
+              top: 10,
+              right: 10,
               child: Obx(
-                () => Row(
+                () => Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    DropdownButton<Categories>(
-                      value: c.selected.value,
-                      menuMaxHeight: 300,
-                      underline: const SizedBox.shrink(),
-                      items: [
-                        for (final category in c.categories)
-                          DropdownMenuItem(
-                            value: category,
-                            child: Text(category.modeName),
-                          ),
-                      ],
-                      onChanged: c.busy.value ? null : c.select,
+                    Container(
+                      width: 70,
+                      height: 35,
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: .04),
+                        borderRadius: BorderRadius.circular(25),
+                        border: Border.all(color: Colors.white),
+                      ),
+                      child: DropdownButton<Categories>(
+                        value: c.selected.value,
+                        isExpanded: true,
+                        alignment: Alignment.center,
+                        icon: const SizedBox.shrink(),
+                        underline: const SizedBox.shrink(),
+                        dropdownColor: const Color(0xFFF9FAFB),
+                        borderRadius: BorderRadius.circular(12),
+                        menuMaxHeight: 300,
+                        items: [
+                          for (final category in c.categories)
+                            DropdownMenuItem(
+                              value: category,
+                              child: Center(
+                                child: Text(
+                                  category.modeName,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: c.busy.value
+                                        ? FontWeight.w400
+                                        : FontWeight.w600,
+                                    color: Colors.black87,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                        onChanged: c.busy.value ? null : c.select,
+                      ),
                     ),
-                    IconButton(
-                      tooltip: 'About',
-                      icon: const Icon(Icons.info_outline),
-                      onPressed: c.busy.value
-                          ? null
-                          : () => Get.toNamed('/about'),
+                    Tooltip(
+                      message: 'About',
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: c.busy.value
+                            ? null
+                            : () => Get.toNamed('/about'),
+                        child: const Padding(
+                          padding: EdgeInsets.fromLTRB(15, 6, 5, 14),
+                          child: Icon(
+                            Icons.chevron_left_sharp,
+                            color: Color.fromARGB(83, 0, 0, 0),
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ),
+            ),
+            Positioned(
+              top: 4,
+              left: 8,
+              child: Obx(
+                () => IconButton(
+                  tooltip: 'Habit tracker',
+                  icon: const Icon(
+                    Icons.calendar_month_outlined,
+                    color: Colors.black54,
+                  ),
+                  onPressed: c.busy.value
+                      ? null
+                      : () => Get.toNamed('/tracker'),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 62,
+              left: 16,
+              child: Obx(() {
+                final done = c.todayDone.value;
+                final mini = c.selected.value.isMini;
+                final progress = mini
+                    ? '${done ? 5 : c.step.value}/5 steps'
+                    : '${done ? 1 : 0}/1 completed';
+                return AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: done
+                        ? const Color(0xffeaf8ef)
+                        : const Color(0xfff5f5f5),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: done ? const Color(0xffb9e7c6) : Colors.black12,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 250),
+                        transitionBuilder: (child, animation) =>
+                            ScaleTransition(scale: animation, child: child),
+                        child: Icon(
+                          done
+                              ? Icons.check_circle
+                              : Icons.radio_button_unchecked,
+                          key: ValueKey(done),
+                          size: 20,
+                          color: done
+                              ? const Color(0xff2e9d50)
+                              : Colors.black45,
+                        ),
+                      ),
+                      const SizedBox(width: 7),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '${done ? 'Done' : 'Today'} · $progress',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: done
+                                  ? const Color(0xff267d40)
+                                  : Colors.black54,
+                            ),
+                          ),
+                          ScaleTransition(
+                            scale: Tween<double>(begin: 1, end: 1.18).animate(
+                              CurvedAnimation(
+                                parent: c.streakPulse,
+                                curve: Curves.easeOutBack,
+                              ),
+                            ),
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              '${c.streak.value} day streak',
+                              style: const TextStyle(
+                                fontSize: 10,
+                                color: Colors.black54,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              }),
             ),
           ],
         ),
