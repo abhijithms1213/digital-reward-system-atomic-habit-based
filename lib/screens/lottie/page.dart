@@ -116,7 +116,7 @@ class LottiePage extends GetView<LottieController> {
                   final mini = c.selected.value.isMini;
                   return Semantics(
                     button: true,
-                    enabled: true,
+                    enabled: !(c.busy.value && mini),
                     label: !mini
                         ? 'Complete habit'
                         : c.step.value == 5
@@ -124,10 +124,10 @@ class LottiePage extends GetView<LottieController> {
                         : 'Complete task ${c.step.value + 1}/5',
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
-                      onTapDown: (_) => c.pressVisual(
-                        playSound: c.busy.value,
-                        mini: c.selected.value.isMini,
-                      ),
+                      onTapDown: (_) {
+                        if (c.busy.value && mini) return;
+                        c.pressVisual(playSound: c.busy.value, mini: mini);
+                      },
                       onTapCancel: () => c.pressed.value = false,
                       onTap: () {
                         if (!c.busy.value) c.reward();

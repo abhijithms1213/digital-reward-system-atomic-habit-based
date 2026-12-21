@@ -9,6 +9,7 @@ import '../tracker/store.dart';
 import 'model/habit_models.dart';
 
 class LottieController extends GetxController with GetTickerProviderStateMixin {
+  static const miniEarnSoundDelay = Duration(milliseconds: 800);
   final categories = Categories.defaults;
   late final selected = categories.first.obs;
   final step = 0.obs;
@@ -20,6 +21,7 @@ class LottieController extends GetxController with GetTickerProviderStateMixin {
   final streak = 0.obs;
   final _animations = <AnimationController>[];
   final _players = <String, AudioPlayer>{};
+  final _playerLoads = <String, Future<AudioPlayer>>{};
 
   AnimationController _animation(int milliseconds) {
     final animation = AnimationController(
@@ -59,6 +61,7 @@ class LottieController extends GetxController with GetTickerProviderStateMixin {
   @override
   void onInit() {
     super.onInit();
+    unawaited(_prepareMiniSounds());
     unawaited(refreshProgress());
   }
 
@@ -76,36 +79,59 @@ class LottieController extends GetxController with GetTickerProviderStateMixin {
   Future<void> _sound(String asset) async {
     if (isClosed) return;
     try {
-      var player = _players[asset];
-      if (player == null) {
-        player = AudioPlayer();
-        _players[asset] = player;
-        await player.setAsset(asset);
-        if (isClosed) return;
-        if (asset == AppAssets.sfxEnterButton) {
-          await player.setClip(
-            start: const Duration(milliseconds: 1380),
-            end: const Duration(seconds: 2),
-          );
-        } else if (asset == AppAssets.sfxUpVolumeRise) {
-          await player.setClip(
-            start: const Duration(milliseconds: 1300),
-            end: const Duration(seconds: 4),
-          );
-          await player.setSpeed(2.4);
-        } else if (asset == AppAssets.sfxMiniEnterForMiniTasks) {
-          await player.setClip(start: const Duration(milliseconds: 50));
-        }
-        if (asset == AppAssets.sfxEnterButton || asset == AppAssets.sfxEarn) {
-          await player.setVolume(.6);
-        }
-      }
+      final player = await _soundPlayer(asset);
       if (isClosed) return;
       await player.seek(Duration.zero);
       if (!isClosed) await player.play();
     } catch (error) {
       debugPrint('Unable to play $asset: $error');
     }
+  }
+
+  Future<void> _prepareMiniSounds() async {
+    try {
+      await Future.wait([
+        _soundPlayer(AppAssets.sfxMiniEnterForMiniTasks),
+        _soundPlayer(AppAssets.sfxMiniEarnSound),
+      ]);
+    } catch (error) {
+      debugPrint('Unable to preload mini-task sounds: $error');
+    }
+  }
+
+  Future<void> _playMiniEarnSoundAfterDelay() async {
+    await Future<void>.delayed(miniEarnSoundDelay);
+    if (!isClosed) unawaited(_sound(AppAssets.sfxMiniEarnSound));
+  }
+
+  Future<AudioPlayer> _soundPlayer(String asset) async {
+    final loaded = _playerLoads[asset];
+    if (loaded != null) return loaded;
+    final loading = () async {
+      final player = AudioPlayer();
+      _players[asset] = player;
+      await player.setAsset(asset);
+      if (asset == AppAssets.sfxEnterButton) {
+        await player.setClip(
+          start: const Duration(milliseconds: 1380),
+          end: const Duration(seconds: 2),
+        );
+      } else if (asset == AppAssets.sfxUpVolumeRise) {
+        await player.setClip(
+          start: const Duration(milliseconds: 1300),
+          end: const Duration(seconds: 4),
+        );
+        await player.setSpeed(2.4);
+      } else if (asset == AppAssets.sfxMiniEnterForMiniTasks) {
+        await player.setClip(start: const Duration(milliseconds: 50));
+      }
+      if (asset == AppAssets.sfxEnterButton || asset == AppAssets.sfxEarn) {
+        await player.setVolume(.6);
+      }
+      return player;
+    }();
+    _playerLoads[asset] = loading;
+    return loading;
   }
 
   void _reset() {
@@ -181,13 +207,12 @@ class LottieController extends GetxController with GetTickerProviderStateMixin {
         }
         final tile = tiles[step.value++];
         tile.animateTo(.8);
+        unawaited(_playMiniEarnSoundAfterDelay());
         if (step.value == tiles.length) {
           await celebration.forward(from: 0).orCancel;
         } else {
           await arrow.forward(from: 0).orCancel;
         }
-        await Future<void>.delayed(const Duration(milliseconds: 800));
-        if (!isClosed) unawaited(_sound(AppAssets.sfxMiniEarnSound));
         if (completesHabit && !isClosed) {
           await _recordCompletion(category.modeName, DateTime.now());
         }
