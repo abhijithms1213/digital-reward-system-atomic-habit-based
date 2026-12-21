@@ -40,6 +40,22 @@ class LottieController extends GetxController with GetTickerProviderStateMixin {
   late final arrow = _animation(1000);
   late final tiles = List.generate(5, (i) => _animation(i == 4 ? 2000 : 900));
 
+  void pressVisual({bool playSound = false, bool mini = false}) {
+    pressed.value = true;
+    _release?.cancel();
+    _release = Timer(
+      const Duration(milliseconds: 220),
+      () => pressed.value = false,
+    );
+    if (playSound) {
+      unawaited(
+        _sound(
+          mini ? AppAssets.sfxMiniEnterForMiniTasks : AppAssets.sfxEnterButton,
+        ),
+      );
+    }
+  }
+
   @override
   void onInit() {
     super.onInit();
@@ -150,12 +166,7 @@ class LottieController extends GetxController with GetTickerProviderStateMixin {
     final category = selected.value;
     final completesHabit = !category.isMini || step.value == tiles.length - 1;
     try {
-      pressed.value = true;
-      _release?.cancel();
-      _release = Timer(
-        const Duration(milliseconds: 220),
-        () => pressed.value = false,
-      );
+      pressVisual();
       final mini = category.isMini;
       confetti.forward(from: 0);
       unawaited(

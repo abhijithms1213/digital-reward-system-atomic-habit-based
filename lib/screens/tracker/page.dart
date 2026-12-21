@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import '../lottie/controller.dart';
 import 'store.dart';
 
 class TrackerPage extends StatefulWidget {
-  const TrackerPage({super.key, this.store});
+  const TrackerPage({super.key, this.store, this.mode});
   final HabitStore? store;
+  final String? mode;
 
   @override
   State<TrackerPage> createState() => _TrackerPageState();
@@ -15,6 +18,7 @@ class _TrackerPageState extends State<TrackerPage> {
       ? HabitStore.open()
       : Future.value(widget.store);
   DateTime? week;
+  bool monthView = false;
   Timer? midnight;
   late final AppLifecycleListener lifecycle;
 
@@ -59,6 +63,9 @@ class _TrackerPageState extends State<TrackerPage> {
       }
     }
     if (mounted) setState(() {});
+    if (widget.mode != null && Get.isRegistered<LottieController>()) {
+      unawaited(Get.find<LottieController>().refreshProgress());
+    }
   }
 
   Future<void> edit(HabitStore store, [int? id]) async {
@@ -172,6 +179,8 @@ class _TrackerPageState extends State<TrackerPage> {
   }
 
   Widget tracker(HabitStore store) {
+    if (widget.mode != null) return focusedTracker(store);
+
     final today = DateUtils.dateOnly(DateTime.now());
     final current = DateUtils.addDaysToDate(today, 1 - today.weekday);
     final start = week ?? current;
@@ -329,6 +338,165 @@ class _TrackerPageState extends State<TrackerPage> {
                     );
                   },
                 ),
+        ),
+      ],
+    );
+  }
+
+  Widget focusedTracker(HabitStore store) {
+    final mode = widget.mode!;
+    final today = DateUtils.dateOnly(DateTime.now());
+    int? id;
+    for (final key in store.box.keys.cast<int>()) {
+      if (store.box.get(key)!['mode'] == mode) {
+        id = key;
+        break;
+      }
+    }
+    if (id == null) {
+      return const Center(child: Text('This habit is not available yet.'));
+    }
+    final habitId = id;
+    final row = store.box.get(habitId)!;
+    final name = row['name'] as String? ?? mode;
+    final checked = Set<String>.from(row['days'] as List? ?? const []);
+    final weekStart = DateUtils.addDaysToDate(today, 1 - today.weekday);
+    final monthStart = DateTime(today.year, today.month, 1);
+    final monthEnd = DateTime(today.year, today.month + 1, 0);
+    final days = monthView
+        ? List.generate(
+            monthEnd.day,
+            (index) => DateUtils.addDaysToDate(monthStart, index),
+          )
+        : List.generate(
+            7,
+            (index) => DateUtils.addDaysToDate(weekStart, index),
+          );
+    final streak = store.streakForMode(mode, today);
+    final dates = MaterialLocalizations.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name, style: Theme.of(context).textTheme.titleLarge),
+                    const SizedBox(height: 3),
+                    Text(
+                      '🔥 $streak day streak',
+                      style: TextStyle(
+                        color: Colors.orange.shade700,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                store.isDoneToday(mode, today)
+                    ? Icons.check_circle
+                    : Icons.radio_button_unchecked,
+                color: store.isDoneToday(mode, today)
+                    ? const Color(0xff2e9d50)
+                    : Colors.black26,
+                size: 30,
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: SegmentedButton<bool>(
+            segments: const [
+              ButtonSegment(value: false, label: Text('1 week')),
+              ButtonSegment(value: true, label: Text('1 month')),
+            ],
+            selected: {monthView},
+            onSelectionChanged: (value) =>
+                setState(() => monthView = value.first),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: Text(
+            monthView
+                ? '${dates.formatShortDate(days.first)} – ${dates.formatShortDate(days.last)}'
+                : 'Monday – Sunday',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+        Expanded(
+          child: GridView.builder(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            itemCount: days.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 7,
+              crossAxisSpacing: 8,
+              mainAxisSpacing: 8,
+              childAspectRatio: .78,
+            ),
+            itemBuilder: (context, index) {
+              final day = days[index];
+              final done = checked.contains(HabitStore.dayKey(day));
+              final future = day.isAfter(today);
+              return Column(
+                children: [
+                  Text(
+                    dates.narrowWeekdays[day.weekday % 7],
+                    style: const TextStyle(fontSize: 11, color: Colors.black54),
+                  ),
+                  const SizedBox(height: 4),
+                  Expanded(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: future
+                          ? null
+                          : () => save(() => store.check(habitId, day, !done)),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: done
+                              ? const Color(0xff65d99a)
+                              : const Color(0xfff0f3f1),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: day == today
+                                ? const Color(0xff2e9d50)
+                                : Colors.transparent,
+                            width: 2,
+                          ),
+                        ),
+                        child: Center(
+                          child: done
+                              ? const Icon(
+                                  Icons.check,
+                                  color: Colors.white,
+                                  size: 19,
+                                )
+                              : Text(
+                                  '${day.day}',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: future
+                                        ? Colors.black26
+                                        : Colors.black54,
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
         ),
       ],
     );

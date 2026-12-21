@@ -5,6 +5,7 @@ import 'package:lottie/lottie.dart';
 import '../../core/constants/app_assets.dart';
 import 'controller.dart';
 import 'model/habit_models.dart';
+import '../tracker/page.dart';
 import 'widgets/mini_tasks.dart';
 
 class LottiePage extends GetView<LottieController> {
@@ -13,6 +14,12 @@ class LottiePage extends GetView<LottieController> {
   @override
   Widget build(BuildContext context) {
     final c = controller;
+
+    Future<void> openTracker({String? mode}) async {
+      await Get.to(() => TrackerPage(mode: mode));
+      if (!c.isClosed) await c.refreshProgress();
+    }
+
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -109,7 +116,7 @@ class LottiePage extends GetView<LottieController> {
                   final mini = c.selected.value.isMini;
                   return Semantics(
                     button: true,
-                    enabled: !c.busy.value,
+                    enabled: true,
                     label: !mini
                         ? 'Complete habit'
                         : c.step.value == 5
@@ -117,11 +124,14 @@ class LottiePage extends GetView<LottieController> {
                         : 'Complete task ${c.step.value + 1}/5',
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
-                      onTapDown: c.busy.value
-                          ? null
-                          : (_) => c.pressed.value = true,
+                      onTapDown: (_) => c.pressVisual(
+                        playSound: c.busy.value,
+                        mini: c.selected.value.isMini,
+                      ),
                       onTapCancel: () => c.pressed.value = false,
-                      onTap: c.busy.value ? null : c.reward,
+                      onTap: () {
+                        if (!c.busy.value) c.reward();
+                      },
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 100),
                         width: 200,
@@ -225,9 +235,7 @@ class LottiePage extends GetView<LottieController> {
                     Icons.calendar_month_outlined,
                     color: Colors.black54,
                   ),
-                  onPressed: c.busy.value
-                      ? null
-                      : () => Get.toNamed('/tracker'),
+                  onPressed: c.busy.value ? null : () => openTracker(),
                 ),
               ),
             ),
@@ -255,58 +263,62 @@ class LottiePage extends GetView<LottieController> {
                       color: done ? const Color(0xffb9e7c6) : Colors.black12,
                     ),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 250),
-                        transitionBuilder: (child, animation) =>
-                            ScaleTransition(scale: animation, child: child),
-                        child: Icon(
-                          done
-                              ? Icons.check_circle
-                              : Icons.radio_button_unchecked,
-                          key: ValueKey(done),
-                          size: 20,
-                          color: done
-                              ? const Color(0xff2e9d50)
-                              : Colors.black45,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => openTracker(mode: c.selected.value.modeName),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 250),
+                          transitionBuilder: (child, animation) =>
+                              ScaleTransition(scale: animation, child: child),
+                          child: Icon(
+                            done
+                                ? Icons.check_circle
+                                : Icons.radio_button_unchecked,
+                            key: ValueKey(done),
+                            size: 20,
+                            color: done
+                                ? const Color(0xff2e9d50)
+                                : Colors.black45,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 7),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            '${done ? 'Done' : 'Today'} · $progress',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: done
-                                  ? const Color(0xff267d40)
-                                  : Colors.black54,
-                            ),
-                          ),
-                          ScaleTransition(
-                            scale: Tween<double>(begin: 1, end: 1.18).animate(
-                              CurvedAnimation(
-                                parent: c.streakPulse,
-                                curve: Curves.easeOutBack,
+                        const SizedBox(width: 7),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '${done ? 'Done' : 'Today'} · $progress',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: done
+                                    ? const Color(0xff267d40)
+                                    : Colors.black54,
                               ),
                             ),
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              '${c.streak.value} day streak',
-                              style: const TextStyle(
-                                fontSize: 10,
-                                color: Colors.black54,
+                            ScaleTransition(
+                              scale: Tween<double>(begin: 1, end: 1.18).animate(
+                                CurvedAnimation(
+                                  parent: c.streakPulse,
+                                  curve: Curves.easeOutBack,
+                                ),
+                              ),
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                '${c.streak.value} day streak',
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  color: Colors.black54,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ],
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 );
               }),
