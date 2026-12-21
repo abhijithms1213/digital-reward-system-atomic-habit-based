@@ -20,6 +20,7 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Digital Reward System',
       initialRoute: '/',
+      // routes
       getPages: [
         GetPage(name: '/', page: () => LottiePage(), binding: LottieBindings()),
         GetPage(name: '/tracker', page: () => const TrackerPage()),
