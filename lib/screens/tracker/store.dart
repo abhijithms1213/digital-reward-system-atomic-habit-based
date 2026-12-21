@@ -1,0 +1,99 @@
+import 'package:flutter/foundation.dart';
+import 'package:hive/hive.dart';
+import 'package:path_provider/path_provider.dart';
+
+import '../lottie/model/habit_models.dart';
+
+class HabitStore {
+  HabitStore(this.box);
+  final Box<Map> box;
+
+  static const boxName = 'habits_v1';
+  static Future<HabitStore>? _opening;
+
+  static Future<HabitStore> open() =>
+      _opening ??= _load().whenComplete(() {
+        _opening = null;
+      });
+
+  static Future<HabitStore> _load() async {
+    final path = kIsWeb || Hive.isBoxOpen(boxName)
+        ? null
+        : (await getApplicationSupportDirectory()).path;
+    final store = HabitStore(await Hive.openBox<Map>(boxName, path: path));
+    for (final category in Categories.defaults) {
+      await store._ensureMode(category.modeName);
+    }
+    return store;
+  }
+
+  // Preserve existing history and keep the link even if the user renames a habit.
+  Future<void> _ensureMode(String mode) async {
+    int? match;
+    for (final id in box.keys.cast<int>()) {
+      final row = box.get(id)!;
+      if (row['mode'] == mode) return;
+      if (row['mode'] == null &&
+          row['name'].toString().trim().toLowerCase() == mode.toLowerCase()) {
+        match = id;
+      }
+    }
+    if (match == null) {
+      await box.add({'mode': mode, 'name': mode, 'days': <String>[]});
+    } else {
+      await box.put(match, {...box.get(match)!, 'mode': mode});
+    }
+  }
+
+  Future<void> completeMode(String mode, DateTime day) {
+    final id = box.keys.cast<int>().firstWhere(
+      (key) => box.get(key)!['mode'] == mode,
+    );
+    return check(id, day, true);
+  }
+
+  Future<int> add(String name) => box.add({'name': name, 'days': <String>[]});
+
+  static String dayKey(DateTime day) => DateTime.utc(
+    day.year,
+    day.month,
+    day.day,
+  ).toIso8601String().split('T').first;
+
+  Future<void> check(int id, DateTime day, bool done) {
+    final row = box.get(id)!;
+    final days = Set<String>.from(row['days']);
+    if (done) {
+      days.add(dayKey(day));
+    } else {
+      days.remove(dayKey(day));
+    }
+    return box.put(id, {...row, 'days': days.toList()});
+  }
+
+  List<String> daysForMode(String mode) {
+    for (final id in box.keys.cast<int>()) {
+      final row = box.get(id);
+      if (row?['mode'] == mode) {
+        return List<String>.from(row?['days'] as List? ?? const []);
+      }
+    }
+    return const [];
+  }
+
+  bool isDoneToday(String mode, [DateTime? now]) {
+    return daysForMode(mode).contains(dayKey(now ?? DateTime.now()));
+  }
+
+  int streakForMode(String mode, [DateTime? now]) {
+    final days = daysForMode(mode).toSet();
+    final current = now ?? DateTime.now();
+    var date = DateTime(current.year, current.month, current.day);
+    var count = 0;
+    while (days.contains(dayKey(date))) {
+      count++;
+      date = date.subtract(const Duration(days: 1));
+    }
+    return count;
+  }
+}

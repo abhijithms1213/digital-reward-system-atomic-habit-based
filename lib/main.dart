@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'screens/tracker/page.dart';
 import 'screens/info/page.dart';
 import 'screens/lottie/bindings.dart';
 import 'screens/lottie/page.dart';
 
-void main() => runApp(const MyApp());
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const MyApp());
+}
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
@@ -18,6 +22,7 @@ class MyApp extends StatelessWidget {
       initialRoute: '/',
       getPages: [
         GetPage(name: '/', page: () => LottiePage(), binding: LottieBindings()),
+        GetPage(name: '/tracker', page: () => const TrackerPage()),
         GetPage(name: '/about', page: () => const ScreenAbout()),
       ],
     );
