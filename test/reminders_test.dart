@@ -1,0 +1,94 @@
+import 'package:drewardsystem/screens/tracker/reminders.dart';
+import 'package:drewardsystem/screens/tracker/store.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive/hive.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  const notifications = MethodChannel(
+    'dexterous.com/flutter/local_notifications',
+  );
+  const timezone = MethodChannel('flutter_timezone');
+  final calls = <MethodCall>[];
+  var allowed = true;
+  var failSchedule = false;
+
+  setUp(() {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    AndroidFlutterLocalNotificationsPlugin.registerWith();
+    calls.clear();
+    allowed = true;
+    failSchedule = false;
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(timezone, (_) async => 'Asia/Kolkata');
+    messenger.setMockMethodCallHandler(notifications, (call) async {
+      calls.add(call);
+      if (call.method == 'initialize') return true;
+      if (call.method == 'requestNotificationsPermission') return allowed;
+      if (call.method == 'zonedSchedule' && failSchedule) {
+        throw PlatformException(code: 'schedule_failed');
+      }
+      return null;
+    });
+  });
+  tearDown(() {
+    debugDefaultTargetPlatformOverride = null;
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(timezone, null);
+    messenger.setMockMethodCallHandler(notifications, null);
+  });
+
+  test('Permission denial does not schedule a notification', () async {
+    allowed = false;
+    expect(await HabitReminders().requestPermission(), isFalse);
+    expect(calls.where((call) => call.method == 'zonedSchedule'), isEmpty);
+  });
+
+  test(
+    'Saved reminder repeats in local time and deletion cancels it',
+    () async {
+      final store = HabitStore(
+        await Hive.openBox<Map>('reminder_test', bytes: Uint8List(0)),
+      );
+      addTearDown(store.box.close);
+      await store.addCustom(
+        'Read',
+        'reading',
+        settings: {'reminderMinutes': 9 * 60 + 15},
+      );
+      final scheduled =
+          calls.singleWhere((call) => call.method == 'zonedSchedule').arguments
+              as Map;
+      expect(scheduled['title'], 'Read');
+      expect(scheduled['timeZoneName'], 'Asia/Kolkata');
+      expect(scheduled['scheduledDateTime'], contains('09:15:00'));
+      expect(scheduled['matchDateTimeComponents'], 0);
+      final id = store.box.keys.single as int;
+      await store.delete(id);
+      expect(store.box.values, isEmpty);
+      expect(calls.last.method, 'cancel');
+      expect((calls.last.arguments as Map)['id'], id);
+    },
+  );
+
+  test(
+    'Failed scheduling rolls back the habit so retry cannot duplicate it',
+    () async {
+      final store = HabitStore(
+        await Hive.openBox<Map>('failed_reminder_test', bytes: Uint8List(0)),
+      );
+      addTearDown(store.box.close);
+      failSchedule = true;
+      await expectLater(
+        store.addCustom('Walk', 'default', settings: {'reminderMinutes': 540}),
+        throwsA(isA<PlatformException>()),
+      );
+      expect(store.box.values, isEmpty);
+    },
+  );
+}

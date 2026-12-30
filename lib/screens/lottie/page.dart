@@ -190,7 +190,7 @@ class LottiePage extends GetView<LottieController> {
                               value: category,
                               child: Center(
                                 child: Text(
-                                  category.modeName,
+                                  category.label,
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: c.busy.value

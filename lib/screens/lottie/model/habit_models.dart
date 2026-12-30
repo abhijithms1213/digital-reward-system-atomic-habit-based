@@ -2,9 +2,30 @@ import '../../../core/constants/app_assets.dart';
 
 class Categories {
   final String modeName;
-  bool get isMini => modeName.startsWith("mini ");
   final String lottieResource;
-  const Categories({required this.modeName, required this.lottieResource});
+  final String? displayName;
+  final bool mini;
+
+  const Categories({
+    required this.modeName,
+    required this.lottieResource,
+    this.displayName,
+    this.mini = false,
+  });
+
+  const Categories.custom({
+    required String modeName,
+    required String name,
+    required String lottieResource,
+  }) : this(
+         modeName: modeName,
+         displayName: name,
+         lottieResource: lottieResource,
+         mini: false,
+       );
+
+  String get label => displayName ?? modeName;
+  bool get isMini => mini || modeName.startsWith('mini ');
 
   static const defaults = [
     Categories(modeName: 'default', lottieResource: AppAssets.trophyLottie),

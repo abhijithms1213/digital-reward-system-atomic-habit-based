@@ -10,7 +10,7 @@ import 'model/habit_models.dart';
 
 class LottieController extends GetxController with GetTickerProviderStateMixin {
   static const miniEarnSoundDelay = Duration(milliseconds: 800);
-  final categories = Categories.defaults;
+  final categories = <Categories>[...Categories.defaults].obs;
   late final selected = categories.first.obs;
   final step = 0.obs;
   final pressed = false.obs;
@@ -61,8 +61,38 @@ class LottieController extends GetxController with GetTickerProviderStateMixin {
   @override
   void onInit() {
     super.onInit();
+    unawaited(_loadCustomCategories());
     unawaited(_prepareMiniSounds());
     unawaited(refreshProgress());
+  }
+
+  Future<void> _loadCustomCategories() async {
+    try {
+      final store = await HabitStore.open();
+      for (final category in store.customCategories()) {
+        if (!categories.any((item) => item.modeName == category.modeName)) {
+          categories.add(category);
+        }
+      }
+    } catch (error) {
+      debugPrint('Could not load custom habits: $error');
+    }
+  }
+
+  Future<void> reloadCustomCategories() async {
+    try {
+      final store = await HabitStore.open();
+      final custom = store.customCategories();
+      categories.removeWhere((item) => item.modeName.startsWith('custom:'));
+      categories.addAll(custom);
+      for (final category in custom) {
+        if (selected.value.modeName == category.modeName) {
+          selected.value = category;
+        }
+      }
+    } catch (error) {
+      debugPrint('Could not refresh custom habits: $error');
+    }
   }
 
   Future<void> refreshProgress() async {

@@ -3,6 +3,7 @@ import 'package:hive/hive.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../lottie/model/habit_models.dart';
+import 'reminders.dart';
 
 class HabitStore {
   HabitStore(this.box);
@@ -11,10 +12,9 @@ class HabitStore {
   static const boxName = 'habits_v1';
   static Future<HabitStore>? _opening;
 
-  static Future<HabitStore> open() =>
-      _opening ??= _load().whenComplete(() {
-        _opening = null;
-      });
+  static Future<HabitStore> open() => _opening ??= _load().whenComplete(() {
+    _opening = null;
+  });
 
   static Future<HabitStore> _load() async {
     final path = kIsWeb || Hive.isBoxOpen(boxName)
@@ -54,6 +54,53 @@ class HabitStore {
 
   Future<int> add(String name) => box.add({'name': name, 'days': <String>[]});
 
+  Future<Categories> addCustom(
+    String name,
+    String baseMode, {
+    Map<String, dynamic> settings = const {},
+  }) async {
+    final base = Categories.defaults.firstWhere(
+      (category) => category.modeName == baseMode,
+    );
+    final mode = 'custom:${DateTime.now().microsecondsSinceEpoch}';
+    final id = await box.add({
+      ...settings,
+      'mode': mode,
+      'name': name,
+      'baseMode': baseMode,
+      'lottieResource': base.lottieResource,
+      'custom': true,
+      'days': <String>[],
+    });
+    final reminder = settings['reminderMinutes'] as int?;
+    if (reminder != null) {
+      try {
+        await HabitReminders.instance.schedule(id, name, reminder);
+      } catch (_) {
+        await box.delete(id);
+        await HabitReminders.instance.cancel(id);
+        rethrow;
+      }
+    }
+    return Categories.custom(
+      modeName: mode,
+      name: name,
+      lottieResource: base.lottieResource,
+    );
+  }
+
+  List<Categories> customCategories() {
+    return [
+      for (final id in box.keys.cast<int>())
+        if (box.get(id)?['custom'] == true)
+          Categories.custom(
+            modeName: box.get(id)!['mode'] as String,
+            name: box.get(id)!['name'] as String,
+            lottieResource: box.get(id)!['lottieResource'] as String,
+          ),
+    ];
+  }
+
   static String dayKey(DateTime day) => DateTime.utc(
     day.year,
     day.month,
@@ -68,7 +115,44 @@ class HabitStore {
     } else {
       days.remove(dayKey(day));
     }
-    return box.put(id, {...row, 'days': days.toList()});
+    final amounts = Map<String, dynamic>.from(row['amounts'] as Map? ?? {});
+    if (done) {
+      amounts[dayKey(
+        day,
+      )] = row['direction'] == 'quit' && row['kind'] == 'measurable'
+          ? 0.0
+          : (row['target'] as num? ?? 1).toDouble();
+    } else {
+      amounts.remove(dayKey(day));
+    }
+    return box.put(id, {...row, 'days': days.toList(), 'amounts': amounts});
+  }
+
+  Future<void> logAmount(int id, DateTime day, double amount) async {
+    if (!amount.isFinite || amount < 0) throw ArgumentError.value(amount);
+    final row = box.get(id)!;
+    final amounts = Map<String, dynamic>.from(row['amounts'] as Map? ?? {});
+    amounts[dayKey(day)] = amount;
+    final target = (row['target'] as num? ?? 1).toDouble();
+    final success = row['repeat'] == 'weekly' && row['kind'] == 'measurable'
+        ? (row['direction'] == 'quit' ? amount <= target : amount > 0)
+        : row['direction'] == 'quit'
+        ? amount <= target
+        : amount >= target;
+    final days = Set<String>.from(row['days']);
+    if (success) {
+      days.add(dayKey(day));
+    } else {
+      days.remove(dayKey(day));
+    }
+    await box.put(id, {...row, 'amounts': amounts, 'days': days.toList()});
+  }
+
+  Future<void> delete(int id) async {
+    if (box.get(id)?['reminderMinutes'] != null) {
+      await HabitReminders.instance.cancel(id);
+    }
+    await box.delete(id);
   }
 
   List<String> daysForMode(String mode) {
