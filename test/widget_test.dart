@@ -27,6 +27,10 @@ void main() {
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+    expect(find.text('My habits'), findsOneWidget);
+    await tester.tap(find.byTooltip('Open reward for default'));
+    await tester.pumpAndSettle();
     expect(
       tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
       Colors.white,
@@ -60,6 +64,10 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+    expect(find.text('My habits'), findsOneWidget);
+    await tester.tap(find.byTooltip('Open reward for default'));
+    await tester.pumpAndSettle();
     final c = Get.find<LottieController>();
     c.select(c.categories.last);
     await tester.pump();
@@ -70,7 +78,7 @@ void main() {
       await c.reward();
       expect(c.step.value, i);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 850));
+      await tester.pumpAndSettle();
       if (i < 5) expect(box.values.every((row) => row['days'].isEmpty), isTrue);
     }
     await tester.tap(find.bySemanticsLabel('Reset tasks'));
@@ -81,12 +89,43 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Complete task 1/5'));
     c.select(c.categories.first);
     expect(c.selected.value.isMini, isTrue);
-    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
     c.select(c.categories.first);
     await tester.pump();
     await tester.pump(const Duration(seconds: 2));
     expect(c.step.value, 0);
     expect(find.bySemanticsLabel('Complete habit'), findsOneWidget);
+  });
+
+  testWidgets('Created habits use one normal reward and complete in one tap', (
+    tester,
+  ) async {
+    final category = await HabitStore(
+      box,
+    ).addCustom('Evening reading', 'reading');
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Open reward for Evening reading'));
+    await tester.pumpAndSettle();
+    final controller = Get.find<LottieController>();
+    expect(controller.selected.value.modeName, category.modeName);
+    expect(controller.selected.value.lottieResource, category.lottieResource);
+    expect(controller.selected.value.label, 'Evening reading');
+    expect(controller.selected.value.isMini, isFalse);
+    expect(find.bySemanticsLabel('Complete habit'), findsOneWidget);
+    expect(find.textContaining('0/5 steps'), findsNothing);
+    expect(daysFor(category.modeName), isEmpty);
+    await tester.tap(find.bySemanticsLabel('Complete habit'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 950));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 4500));
+    expect(controller.busy.value, isFalse);
+    expect(daysFor(category.modeName), [HabitStore.dayKey(DateTime.now())]);
+    expect(daysFor('reading'), isEmpty);
+    Get.back<void>();
+    await tester.pumpAndSettle();
+    expect(find.text('My habits'), findsOneWidget);
   });
 
   testWidgets('Closing during a reward cancels animation work', (tester) async {

@@ -20,9 +20,23 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Digital Reward System',
       initialRoute: '/',
+      theme: ThemeData(
+        brightness: Brightness.light,
+        useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xff00b96b),
+          brightness: Brightness.light,
+        ),
+      ),
+      themeMode: ThemeMode.light,
       // routes
       getPages: [
-        GetPage(name: '/', page: () => LottiePage(), binding: LottieBindings()),
+        GetPage(name: '/', page: () => const TrackerPage()),
+        GetPage(
+          name: '/reward',
+          page: () => const LottiePage(),
+          binding: LottieBindings(),
+        ),
         GetPage(name: '/tracker', page: () => const TrackerPage()),
         GetPage(name: '/about', page: () => const ScreenAbout()),
       ],

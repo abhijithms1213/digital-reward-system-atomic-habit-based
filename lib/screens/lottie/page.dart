@@ -230,12 +230,12 @@ class LottiePage extends GetView<LottieController> {
               left: 8,
               child: Obx(
                 () => IconButton(
-                  tooltip: 'Habit tracker',
+                  tooltip: 'Back to habits',
                   icon: const Icon(
-                    Icons.calendar_month_outlined,
+                    Icons.arrow_back_rounded,
                     color: Colors.black54,
                   ),
-                  onPressed: c.busy.value ? null : () => openTracker(),
+                  onPressed: c.busy.value ? null : () => Get.back<void>(),
                 ),
               ),
             ),

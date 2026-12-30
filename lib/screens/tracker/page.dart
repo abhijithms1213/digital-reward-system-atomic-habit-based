@@ -2,7 +2,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../lottie/controller.dart';
+import '../lottie/model/habit_models.dart';
 import 'store.dart';
+import 'add_habit_page.dart';
+import 'habit_style.dart';
+import 'reminders.dart';
 
 class TrackerPage extends StatefulWidget {
   const TrackerPage({super.key, this.store, this.mode});
@@ -69,8 +73,18 @@ class _TrackerPageState extends State<TrackerPage> {
   }
 
   Future<void> edit(HabitStore store, [int? id]) async {
+    if (id == null) {
+      await Navigator.of(context).push<bool>(
+        MaterialPageRoute(builder: (_) => AddHabitPage(store: store)),
+      );
+      if (mounted) setState(() {});
+      if (Get.isRegistered<LottieController>()) {
+        await Get.find<LottieController>().reloadCustomCategories();
+      }
+      return;
+    }
     final key = GlobalKey<FormState>();
-    final row = id == null ? null : store.box.get(id);
+    final row = store.box.get(id);
     var name = row?['name'] as String? ?? '';
     final result = await showDialog<String>(
       context: context,
@@ -80,31 +94,39 @@ class _TrackerPageState extends State<TrackerPage> {
         }
 
         return AlertDialog(
-          title: Text(id == null ? 'New habit' : 'Rename habit'),
+          title: const Text('Rename habit'),
           content: Form(
             key: key,
-            child: TextFormField(
-              initialValue: name,
-              autofocus: true,
-              maxLength: 60,
-              decoration: const InputDecoration(
-                labelText: 'Habit name',
-                hintText: 'Read for 10 minutes',
-              ),
-              onChanged: (value) => name = value,
-              onFieldSubmitted: (_) => submit(),
-              validator: (value) {
-                final text = value!.trim().toLowerCase();
-                if (text.isEmpty) return 'Enter a habit name';
-                for (final other in store.box.keys) {
-                  if (other != id &&
-                      store.box.get(other)!['name'].toString().toLowerCase() ==
-                          text) {
-                    return 'This habit already exists';
-                  }
-                }
-                return null;
-              },
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  initialValue: name,
+                  autofocus: true,
+                  maxLength: 60,
+                  decoration: const InputDecoration(
+                    labelText: 'Habit name',
+                    hintText: 'Read for 10 minutes',
+                  ),
+                  onChanged: (value) => name = value,
+                  onFieldSubmitted: (_) => submit(),
+                  validator: (value) {
+                    final text = value!.trim().toLowerCase();
+                    if (text.isEmpty) return 'Enter a habit name';
+                    for (final other in store.box.keys) {
+                      if (other != id &&
+                          store.box
+                                  .get(other)!['name']
+                                  .toString()
+                                  .toLowerCase() ==
+                              text) {
+                        return 'This habit already exists';
+                      }
+                    }
+                    return null;
+                  },
+                ),
+              ],
             ),
           ),
           actions: [
@@ -119,10 +141,16 @@ class _TrackerPageState extends State<TrackerPage> {
     );
     if (result == null || !mounted) return;
     await save(() async {
-      if (id == null) {
-        await store.add(result);
-      } else {
-        await store.box.put(id, {...row!, 'name': result});
+      if (row!['reminderMinutes'] is int) {
+        await HabitReminders.instance.schedule(
+          id,
+          result,
+          row['reminderMinutes'] as int,
+        );
+      }
+      await store.box.put(id, {...row, 'name': result});
+      if (Get.isRegistered<LottieController>()) {
+        await Get.find<LottieController>().reloadCustomCategories();
       }
     });
   }
@@ -145,7 +173,7 @@ class _TrackerPageState extends State<TrackerPage> {
         ],
       ),
     );
-    if (confirmed == true && mounted) await save(() => store.box.delete(id));
+    if (confirmed == true && mounted) await save(() => store.delete(id));
   }
 
   @override
@@ -154,8 +182,27 @@ class _TrackerPageState extends State<TrackerPage> {
       backgroundColor: Colors.white,
       appBar: AppBar(
         backgroundColor: Colors.white,
-        title: const Text('Habit tracker'),
+        title: Text(
+          widget.mode == null ? 'My habits' : 'Habit tracker',
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        surfaceTintColor: Colors.transparent,
       ),
+      floatingActionButton: widget.mode == null
+          ? FutureBuilder<HabitStore>(
+              future: database,
+              builder: (context, snapshot) {
+                if (!snapshot.hasData) return const SizedBox.shrink();
+                return FloatingActionButton(
+                  tooltip: 'Add habit',
+                  backgroundColor: const Color(0xff00b96b),
+                  foregroundColor: Colors.white,
+                  onPressed: () => edit(snapshot.requireData),
+                  child: const Icon(Icons.add, size: 30),
+                );
+              },
+            )
+          : null,
       body: SafeArea(
         child: FutureBuilder<HabitStore>(
           future: database,
@@ -178,9 +225,46 @@ class _TrackerPageState extends State<TrackerPage> {
     );
   }
 
+  Future<void> openReward(HabitStore store, int id) async {
+    var row = store.box.get(id)!;
+    if (row['mode'] == null) {
+      // Link older habits to a reward without losing their check-in history.
+      try {
+        await store.box.put(id, {
+          ...row,
+          'mode': 'custom:legacy:$id',
+          'custom': true,
+          'baseMode': Categories.defaults.first.modeName,
+          'lottieResource': Categories.defaults.first.lottieResource,
+        });
+        row = store.box.get(id)!;
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Could not open this reward. Please try again.'),
+            ),
+          );
+        }
+        return;
+      }
+    }
+    if (!mounted) return;
+    final mode = row['mode'] as String?;
+    final category = row['custom'] == true
+        ? store.customCategories().firstWhere((item) => item.modeName == mode)
+        : Categories.defaults.firstWhere(
+            (item) => item.modeName == mode,
+            orElse: () => Categories.defaults.first,
+          );
+    await Get.toNamed('/reward', arguments: category);
+    if (mounted) setState(() {});
+  }
+
   Widget tracker(HabitStore store) {
     if (widget.mode != null) return focusedTracker(store);
 
+    const green = Color(0xff00b96b);
     final today = DateUtils.dateOnly(DateTime.now());
     final current = DateUtils.addDaysToDate(today, 1 - today.weekday);
     final start = week ?? current;
@@ -192,22 +276,29 @@ class _TrackerPageState extends State<TrackerPage> {
           (id) => store.box.get(id)!['days'].contains(HabitStore.dayKey(today)),
         )
         .length;
+    const accents = [
+      Color(0xffd78951),
+      Color(0xffe47b68),
+      Color(0xff8f79c8),
+      Color(0xff4c9b87),
+      Color(0xff669bd1),
+    ];
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.fromLTRB(22, 8, 22, 0),
           child: Row(
             children: [
               Expanded(
                 child: Text(
                   '$completed of ${ids.length} today',
-                  style: Theme.of(context).textTheme.titleMedium,
+                  style: const TextStyle(color: Colors.black54),
                 ),
               ),
-              FilledButton.icon(
-                onPressed: () => edit(store),
-                icon: const Icon(Icons.add),
-                label: const Text('Add habit'),
+              const Chip(
+                avatar: Icon(Icons.grid_view_rounded, size: 16),
+                label: Text('All habits'),
+                side: BorderSide.none,
               ),
             ],
           ),
@@ -225,7 +316,7 @@ class _TrackerPageState extends State<TrackerPage> {
                 onPressed: () => setState(() => week = null),
                 child: Text(
                   '${dates.formatShortDate(start)} – ${dates.formatShortDate(days.last)}',
-                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.black54),
                 ),
               ),
             ),
@@ -245,41 +336,140 @@ class _TrackerPageState extends State<TrackerPage> {
                   child: Text('Add your first habit to start tracking.'),
                 )
               : ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                   itemCount: ids.length,
                   itemBuilder: (context, index) {
                     final id = ids[index];
                     final row = store.box.get(id)!;
                     final name = row['name'] as String;
                     final checked = Set<String>.from(row['days']);
-                    return Card(
+                    final done = checked.contains(HabitStore.dayKey(today));
+                    final accent = row['color'] is int
+                        ? Color(row['color'] as int)
+                        : accents[index % accents.length];
+                    final base = row['baseMode'] ?? row['mode'];
+                    final icon =
+                        HabitStyle.icons[row['icon']] ??
+                        switch (base) {
+                          'reading' => Icons.auto_stories_rounded,
+                          'workout' => Icons.fitness_center_rounded,
+                          'Dev' => Icons.code_rounded,
+                          'med' => Icons.spa_rounded,
+                          'morning' => Icons.wb_sunny_rounded,
+                          'night' => Icons.nightlight_round,
+                          _ => Icons.emoji_events_rounded,
+                        };
+                    var streak = 0;
+                    var date = today;
+                    if (!done) date = DateUtils.addDaysToDate(date, -1);
+                    while (checked.contains(HabitStore.dayKey(date))) {
+                      streak++;
+                      date = DateUtils.addDaysToDate(date, -1);
+                    }
+                    return Container(
                       key: ValueKey(id),
-                      elevation: 0,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(6, 0, 6, 10),
-                        child: Column(
-                          children: [
-                            Row(
-                              children: [
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    row['mode'] != null && row['mode'] != name
-                                        ? "$name (${row['mode']})"
-                                        : name,
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.titleMedium,
+                      margin: const EdgeInsets.only(bottom: 16),
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(
+                          color: accent.withValues(alpha: .35),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: accent.withValues(alpha: .07),
+                            blurRadius: 20,
+                            offset: const Offset(0, 5),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                width: 48,
+                                height: 48,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: accent.withValues(alpha: .15),
+                                ),
+                                child: Icon(icon, color: accent, size: 26),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      name,
+                                      style: const TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      '🔥 Streak: $streak',
+                                      style: const TextStyle(
+                                        color: Colors.black54,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Semantics(
+                                label: 'Done $name',
+                                onTap: () => openReward(store, id),
+                                excludeSemantics: true,
+                                button: true,
+                                child: Tooltip(
+                                  message: 'Open reward for $name',
+                                  child: FilledButton(
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: done
+                                          ? green
+                                          : const Color(0xffeef5f1),
+                                      foregroundColor: done
+                                          ? Colors.white
+                                          : const Color(0xff318562),
+                                      minimumSize: const Size(48, 52),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(16),
+                                      ),
+                                    ),
+                                    onPressed: () => openReward(store, id),
+                                    child: const Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(Icons.check_rounded, size: 24),
+                                        Text(
+                                          'Done',
+                                          style: TextStyle(fontSize: 10),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
-                                PopupMenuButton<String>(
+                              ),
+                              SizedBox(
+                                width: 28,
+                                child: PopupMenuButton<String>(
+                                  padding: EdgeInsets.zero,
                                   onSelected: (action) => action == 'Rename'
                                       ? edit(store, id)
                                       : remove(store, id, name),
                                   itemBuilder: (_) => [
                                     for (final action in [
                                       'Rename',
-                                      if (row['mode'] == null) 'Delete',
+                                      if (row['mode'] == null ||
+                                          row['custom'] == true)
+                                        'Delete',
                                     ])
                                       PopupMenuItem(
                                         value: action,
@@ -287,36 +477,80 @@ class _TrackerPageState extends State<TrackerPage> {
                                       ),
                                   ],
                                 ),
-                              ],
+                              ),
+                            ],
+                          ),
+                          if (row['kind'] != null) ...[
+                            const SizedBox(height: 10),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                habitSummary(row, checked, days),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.black54,
+                                ),
+                              ),
                             ),
-                            Row(
-                              children: [
-                                for (final day in days)
-                                  Expanded(
-                                    child: Column(
-                                      children: [
-                                        Text(
-                                          dates.narrowWeekdays[day.weekday % 7],
+                            if (row['kind'] == 'measurable' ||
+                                row['repeat'] == 'multiple')
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: TextButton.icon(
+                                  onPressed: () =>
+                                      logProgress(store, id, today),
+                                  icon: const Icon(Icons.add_chart, size: 16),
+                                  label: Text(
+                                    'Log progress · ${row['amounts']?[HabitStore.dayKey(today)] ?? 0} ${row['unit']}',
+                                  ),
+                                ),
+                              ),
+                          ],
+                          const SizedBox(height: 20),
+                          Row(
+                            children: [
+                              for (final day in days)
+                                Expanded(
+                                  child: Column(
+                                    children: [
+                                      Text(
+                                        dates.narrowWeekdays[day.weekday % 7],
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: Colors.black45,
                                         ),
-                                        Text(
-                                          '${day.day}',
-                                          style: TextStyle(
-                                            fontWeight: day == today
-                                                ? FontWeight.bold
-                                                : FontWeight.normal,
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Container(
+                                        decoration: BoxDecoration(
+                                          color: accent.withValues(alpha: .07),
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
+                                          border: Border.all(
                                             color: day == today
-                                                ? Theme.of(
-                                                    context,
-                                                  ).colorScheme.primary
-                                                : null,
+                                                ? accent
+                                                : Colors.transparent,
                                           ),
                                         ),
-                                        Checkbox(
+                                        child: Checkbox(
                                           semanticLabel:
                                               '$name ${HabitStore.dayKey(day)}',
                                           value: checked.contains(
                                             HabitStore.dayKey(day),
                                           ),
+                                          activeColor: accent,
+                                          side: BorderSide(
+                                            color: accent.withValues(alpha: .3),
+                                          ),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              5,
+                                            ),
+                                          ),
+                                          materialTapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                          visualDensity: VisualDensity.compact,
                                           onChanged: day.isAfter(today)
                                               ? null
                                               : (value) => save(
@@ -327,20 +561,136 @@ class _TrackerPageState extends State<TrackerPage> {
                                                   ),
                                                 ),
                                         ),
-                                      ],
-                                    ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        '${day.day}',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: day == today
+                                              ? FontWeight.bold
+                                              : FontWeight.normal,
+                                          color: day.isAfter(today)
+                                              ? Colors.black26
+                                              : Colors.black54,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                              ],
-                            ),
-                          ],
-                        ),
+                                ),
+                            ],
+                          ),
+                        ],
                       ),
                     );
                   },
                 ),
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 90, 16),
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 14,
+                ),
+                decoration: BoxDecoration(
+                  color: green.withValues(alpha: .1),
+                  borderRadius: BorderRadius.circular(30),
+                  border: Border.all(color: green.withValues(alpha: .3)),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.check_circle, color: green),
+                    SizedBox(width: 8),
+                    Text(
+                      'Habits',
+                      style: TextStyle(
+                        color: Color(0xff177849),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
     );
+  }
+
+  String habitSummary(Map row, Set<String> checked, List<DateTime> days) {
+    final labels = <String>[
+      row['direction'] == 'quit' ? 'Quit habit' : 'Build habit',
+      if (row['repeat'] == 'weekly' && row['kind'] == 'measurable')
+        '${days.fold<double>(0, (total, day) => total + ((row['amounts']?[HabitStore.dayKey(day)] as num?)?.toDouble() ?? 0))}/${row['target']} ${row['unit']} this week'
+      else if (row['repeat'] == 'weekly')
+        '${days.where((day) => checked.contains(HabitStore.dayKey(day))).length}/${(row['target'] as num).toInt()} days this week'
+      else if (row['repeat'] == 'multiple')
+        'Multiple per day'
+      else
+        'Daily',
+      if (row['kind'] == 'measurable' && row['repeat'] != 'weekly')
+        '${row['direction'] == 'quit' ? 'Limit' : 'Goal'}: ${row['target']} ${row['unit']}',
+      ...List<String>.from(row['categories'] as List? ?? []),
+      if (row['reminderMinutes'] is int)
+        TimeOfDay(
+          hour: (row['reminderMinutes'] as int) ~/ 60,
+          minute: (row['reminderMinutes'] as int) % 60,
+        ).format(context),
+    ];
+    return labels.join(' · ');
+  }
+
+  Future<void> logProgress(HabitStore store, int id, DateTime day) async {
+    final row = store.box.get(id)!;
+    var value = '${row['amounts']?[HabitStore.dayKey(day)] ?? 0}';
+    final form = GlobalKey<FormState>();
+    final amount = await showDialog<double>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(row['name'] as String),
+        content: Form(
+          key: form,
+          child: TextFormField(
+            initialValue: value,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: 'Today’s total (${row['unit']})',
+            ),
+            onChanged: (text) => value = text,
+            validator: (text) {
+              final parsed = double.tryParse(text ?? '');
+              return parsed == null || !parsed.isFinite || parsed < 0
+                  ? 'Enter a valid amount'
+                  : null;
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (form.currentState!.validate()) {
+                Navigator.pop(dialog, double.parse(value));
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (amount != null && mounted) {
+      await save(() => store.logAmount(id, day, amount));
+    }
   }
 
   Widget focusedTracker(HabitStore store) {

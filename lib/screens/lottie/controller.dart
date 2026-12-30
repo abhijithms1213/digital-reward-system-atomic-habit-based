@@ -61,6 +61,20 @@ class LottieController extends GetxController with GetTickerProviderStateMixin {
   @override
   void onInit() {
     super.onInit();
+    final initial = Get.arguments;
+    if (initial is Categories) {
+      final category = categories.firstWhere(
+        (item) => item.modeName == initial.modeName,
+        orElse: () {
+          categories.add(initial);
+          return initial;
+        },
+      );
+      selected.value = category;
+      habit.duration = Duration(
+        seconds: category.modeName == 'reading' ? 5 : 4,
+      );
+    }
     unawaited(_loadCustomCategories());
     unawaited(_prepareMiniSounds());
     unawaited(refreshProgress());
