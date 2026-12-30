@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../../core/constants/app_assets.dart';
+import '../../core/audio_policy.dart';
 import '../tracker/store.dart';
 import 'model/habit_models.dart';
 
@@ -121,7 +122,7 @@ class LottieController extends GetxController with GetTickerProviderStateMixin {
   }
 
   Future<void> _sound(String asset) async {
-    if (isClosed) return;
+    if (isClosed || AudioPolicy.muted) return;
     try {
       final player = await _soundPlayer(asset);
       if (isClosed) return;
@@ -133,6 +134,7 @@ class LottieController extends GetxController with GetTickerProviderStateMixin {
   }
 
   Future<void> _prepareMiniSounds() async {
+    if (AudioPolicy.muted) return;
     try {
       await Future.wait([
         _soundPlayer(AppAssets.sfxMiniEnterForMiniTasks),
@@ -144,6 +146,7 @@ class LottieController extends GetxController with GetTickerProviderStateMixin {
   }
 
   Future<void> _playMiniEarnSoundAfterDelay() async {
+    if (AudioPolicy.muted) return;
     await Future<void>.delayed(miniEarnSoundDelay);
     if (!isClosed) unawaited(_sound(AppAssets.sfxMiniEarnSound));
   }
