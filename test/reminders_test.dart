@@ -91,4 +91,31 @@ void main() {
       expect(store.box.values, isEmpty);
     },
   );
+  test('A failed reminder keeps a resumed draft available for retry', () async {
+    final store = HabitStore(
+      await Hive.openBox<Map>('draft_reminder_failure', bytes: Uint8List(0)),
+    );
+    addTearDown(store.box.close);
+    final data = <String, dynamic>{
+      'name': 'Read',
+      'step': 4,
+      'reminder': true,
+      'reminderMinutes': 540,
+    };
+    final id = await store.saveDraft(data);
+    expect(calls.where((call) => call.method == 'zonedSchedule'), isEmpty);
+    failSchedule = true;
+    await expectLater(
+      store.addCustom(
+        'Read',
+        'reading',
+        draftId: id,
+        settings: {'reminderMinutes': 540},
+      ),
+      throwsA(isA<PlatformException>()),
+    );
+    expect(store.draftIds, [id]);
+    expect(store.habitIds, isEmpty);
+    expect(store.box.get(id)!['draftData'], data);
+  });
 }

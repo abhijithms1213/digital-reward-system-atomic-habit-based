@@ -8,8 +8,9 @@ import 'reminders.dart';
 import 'store.dart';
 
 class AddHabitPage extends StatefulWidget {
-  const AddHabitPage({super.key, required this.store});
+  const AddHabitPage({super.key, required this.store, this.draftId});
   final HabitStore store;
+  final int? draftId;
 
   @override
   State<AddHabitPage> createState() => _AddHabitPageState();
@@ -40,6 +41,61 @@ class _AddHabitPageState extends State<AddHabitPage> {
   String? error;
 
   @override
+  void initState() {
+    super.initState();
+    final row = widget.draftId == null
+        ? null
+        : widget.store.box.get(widget.draftId);
+    if (row?['draft'] != true) return;
+    final data = Map<String, dynamic>.from(row!['draftData'] as Map);
+    step = ((data['step'] as int?) ?? 0).clamp(0, titles.length - 1);
+    name.text = data['name'] as String? ?? '';
+    target.text = data['target'] as String? ?? '2';
+    direction = data['direction'] as String? ?? 'build';
+    icon = data['icon'] as String? ?? 'book';
+    color = Color(data['color'] as int? ?? HabitStyle.colors[3].toARGB32());
+    repeat = data['repeat'] as String? ?? 'daily';
+    categories.addAll(List<String>.from(data['categories'] as List? ?? []));
+    final savedReward = data['reward'] as String?;
+    if (Categories.defaults.any((item) => item.modeName == savedReward)) {
+      reward = savedReward!;
+    }
+    reminder = data['reminder'] == true;
+    reminderMinutes = data['reminderMinutes'] as int? ?? 9 * 60;
+  }
+
+  Future<void> saveDraft() async {
+    if (saving) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      saving = true;
+      error = null;
+    });
+    try {
+      await widget.store.saveDraft({
+        'step': step,
+        'name': name.text,
+        'target': target.text,
+        'direction': direction,
+        'icon': icon,
+        'color': color.toARGB32(),
+        'repeat': repeat,
+        'categories': categories.toList(),
+        'reward': reward,
+        'reminder': reminder,
+        'reminderMinutes': reminderMinutes,
+      }, id: widget.draftId);
+      if (mounted) Navigator.pop(context, true);
+    } catch (_) {
+      if (mounted) {
+        setState(() => error = 'Could not save your draft. Please try again.');
+      }
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  @override
   void dispose() {
     name.dispose();
     target.dispose();
@@ -59,9 +115,10 @@ class _AddHabitPageState extends State<AddHabitPage> {
   String? validateName() {
     final text = name.text.trim();
     if (text.isEmpty) return 'Enter a habit name to continue.';
-    if (widget.store.box.values.any(
-      (row) =>
-          row['name'].toString().trim().toLowerCase() == text.toLowerCase(),
+    if (widget.store.habitIds.any(
+      (id) =>
+          widget.store.box.get(id)!['name'].toString().trim().toLowerCase() ==
+          text.toLowerCase(),
     )) {
       return 'A habit with this name already exists.';
     }
@@ -104,6 +161,7 @@ class _AddHabitPageState extends State<AddHabitPage> {
       await widget.store.addCustom(
         name.text.trim(),
         reward,
+        draftId: widget.draftId,
         settings: {
           'kind': 'tick',
           'direction': direction,
@@ -257,29 +315,52 @@ class _AddHabitPageState extends State<AddHabitPage> {
                 ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 56,
-                  child: FilledButton(
-                    onPressed: saving ? null : next,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: green,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 56,
+                        child: OutlinedButton(
+                          onPressed: saving ? null : saveDraft,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: green,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(18),
+                            ),
+                          ),
+                          child: const Text('Save draft'),
+                        ),
                       ),
                     ),
-                    child: Text(
-                      saving
-                          ? 'Saving…'
-                          : step == 4
-                          ? 'Save habit'
-                          : 'Continue',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 16,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: SizedBox(
+                        height: 56,
+                        child: FilledButton(
+                          onPressed: saving ? null : next,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: green,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(18),
+                            ),
+                          ),
+                          child: Text(
+                            saving
+                                ? 'Saving…'
+                                : step == 4
+                                ? 'Save habit'
+                                : 'Continue',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
               ),
             ],

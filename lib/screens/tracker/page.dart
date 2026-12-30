@@ -72,15 +72,21 @@ class _TrackerPageState extends State<TrackerPage> {
     }
   }
 
+  Future<void> openCreation(HabitStore store, {int? draftId}) async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => AddHabitPage(store: store, draftId: draftId),
+      ),
+    );
+    if (mounted) setState(() {});
+    if (Get.isRegistered<LottieController>()) {
+      await Get.find<LottieController>().reloadCustomCategories();
+    }
+  }
+
   Future<void> edit(HabitStore store, [int? id]) async {
     if (id == null) {
-      await Navigator.of(context).push<bool>(
-        MaterialPageRoute(builder: (_) => AddHabitPage(store: store)),
-      );
-      if (mounted) setState(() {});
-      if (Get.isRegistered<LottieController>()) {
-        await Get.find<LottieController>().reloadCustomCategories();
-      }
+      await openCreation(store);
       return;
     }
     final key = GlobalKey<FormState>();
@@ -113,7 +119,7 @@ class _TrackerPageState extends State<TrackerPage> {
                   validator: (value) {
                     final text = value!.trim().toLowerCase();
                     if (text.isEmpty) return 'Enter a habit name';
-                    for (final other in store.box.keys) {
+                    for (final other in store.habitIds) {
                       if (other != id &&
                           store.box
                                   .get(other)!['name']
@@ -270,7 +276,8 @@ class _TrackerPageState extends State<TrackerPage> {
     final start = week ?? current;
     final days = List.generate(7, (i) => DateUtils.addDaysToDate(start, i));
     final dates = MaterialLocalizations.of(context);
-    final ids = store.box.keys.cast<int>().toList();
+    final ids = store.habitIds;
+    final drafts = store.draftIds;
     final completed = ids
         .where(
           (id) => store.box.get(id)!['days'].contains(HabitStore.dayKey(today)),
@@ -331,15 +338,35 @@ class _TrackerPageState extends State<TrackerPage> {
           ],
         ),
         Expanded(
-          child: ids.isEmpty
+          child: ids.isEmpty && drafts.isEmpty
               ? const Center(
                   child: Text('Add your first habit to start tracking.'),
                 )
               : ListView.builder(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                  itemCount: ids.length,
+                  itemCount:
+                      ids.length + drafts.length + (drafts.isEmpty ? 0 : 1),
                   itemBuilder: (context, index) {
-                    final id = ids[index];
+                    if (drafts.isNotEmpty) {
+                      if (index == 0) {
+                        return Padding(
+                          padding: const EdgeInsets.fromLTRB(4, 8, 4, 12),
+                          child: Text(
+                            'Drafts (${drafts.length})',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        );
+                      }
+                      if (index <= drafts.length) {
+                        return draftCard(store, drafts[index - 1]);
+                      }
+                    }
+                    final habitIndex =
+                        index - (drafts.isEmpty ? 0 : drafts.length + 1);
+                    final id = ids[habitIndex];
                     final row = store.box.get(id)!;
                     final name = row['name'] as String;
                     final checked = Set<String>.from(row['days']);
@@ -624,6 +651,45 @@ class _TrackerPageState extends State<TrackerPage> {
     );
   }
 
+  Widget draftCard(HabitStore store, int id) {
+    final data = Map<String, dynamic>.from(
+      store.box.get(id)!['draftData'] as Map,
+    );
+    final name = (data['name'] as String? ?? '').trim();
+    final step = ((data['step'] as int?) ?? 0).clamp(0, 4);
+    const steps = [
+      'Habit type',
+      'Name and style',
+      'Tracking goal',
+      'Reward animation',
+      'Daily reminder',
+    ];
+    return Card(
+      key: ValueKey('draft-$id'),
+      elevation: 0,
+      color: const Color(0xfff0f7f3),
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: Color(0xffcce5d7)),
+      ),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 10,
+        ),
+        leading: const Icon(Icons.edit_note_rounded, color: Color(0xff318562)),
+        title: Text(
+          name.isEmpty ? 'Untitled habit' : name,
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        subtitle: Text('Draft · Step ${step + 1} of 5 · ${steps[step]}'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => openCreation(store, draftId: id),
+      ),
+    );
+  }
+
   String habitSummary(Map row, Set<String> checked, List<DateTime> days) {
     final labels = <String>[
       row['direction'] == 'quit' ? 'Quit habit' : 'Build habit',
@@ -697,7 +763,7 @@ class _TrackerPageState extends State<TrackerPage> {
     final mode = widget.mode!;
     final today = DateUtils.dateOnly(DateTime.now());
     int? id;
-    for (final key in store.box.keys.cast<int>()) {
+    for (final key in store.habitIds) {
       if (store.box.get(key)!['mode'] == mode) {
         id = key;
         break;

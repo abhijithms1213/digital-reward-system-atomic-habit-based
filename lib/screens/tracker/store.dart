@@ -9,6 +9,32 @@ class HabitStore {
   HabitStore(this.box);
   final Box<Map> box;
 
+  List<int> get habitIds => box.keys
+      .cast<int>()
+      .where((id) => box.get(id)?['draft'] != true)
+      .toList();
+
+  List<int> get draftIds => box.keys
+      .cast<int>()
+      .where((id) => box.get(id)?['draft'] == true)
+      .toList()
+      .reversed
+      .toList();
+
+  Future<int> saveDraft(Map<String, dynamic> data, {int? id}) async {
+    final row = <String, dynamic>{
+      'draft': true,
+      'name': data['name'] ?? '',
+      'draftData': data,
+    };
+    if (id == null) return box.add(row);
+    if (box.get(id)?['draft'] != true) {
+      throw StateError('This draft is no longer available.');
+    }
+    await box.put(id, row);
+    return id;
+  }
+
   static const boxName = 'habits_v1';
   static Future<HabitStore>? _opening;
 
@@ -30,7 +56,7 @@ class HabitStore {
   // Preserve existing history and keep the link even if the user renames a habit.
   Future<void> _ensureMode(String mode) async {
     int? match;
-    for (final id in box.keys.cast<int>()) {
+    for (final id in habitIds) {
       final row = box.get(id)!;
       if (row['mode'] == mode) return;
       if (row['mode'] == null &&
@@ -46,9 +72,7 @@ class HabitStore {
   }
 
   Future<void> completeMode(String mode, DateTime day) {
-    final id = box.keys.cast<int>().firstWhere(
-      (key) => box.get(key)!['mode'] == mode,
-    );
+    final id = habitIds.firstWhere((key) => box.get(key)!['mode'] == mode);
     return check(id, day, true);
   }
 
@@ -58,12 +82,17 @@ class HabitStore {
     String name,
     String baseMode, {
     Map<String, dynamic> settings = const {},
+    int? draftId,
   }) async {
     final base = Categories.defaults.firstWhere(
       (category) => category.modeName == baseMode,
     );
+    final draft = draftId == null ? null : box.get(draftId);
+    if (draftId != null && draft?['draft'] != true) {
+      throw StateError('This draft is no longer available.');
+    }
     final mode = 'custom:${DateTime.now().microsecondsSinceEpoch}';
-    final id = await box.add({
+    final row = <String, dynamic>{
       ...settings,
       'mode': mode,
       'name': name,
@@ -71,13 +100,19 @@ class HabitStore {
       'lottieResource': base.lottieResource,
       'custom': true,
       'days': <String>[],
-    });
+    };
+    final id = draftId ?? await box.add(row);
+    if (draftId != null) await box.put(id, row);
     final reminder = settings['reminderMinutes'] as int?;
     if (reminder != null) {
       try {
         await HabitReminders.instance.schedule(id, name, reminder);
       } catch (_) {
-        await box.delete(id);
+        if (draft == null) {
+          await box.delete(id);
+        } else {
+          await box.put(id, draft);
+        }
         await HabitReminders.instance.cancel(id);
         rethrow;
       }
@@ -91,7 +126,7 @@ class HabitStore {
 
   List<Categories> customCategories() {
     return [
-      for (final id in box.keys.cast<int>())
+      for (final id in habitIds)
         if (box.get(id)?['custom'] == true)
           Categories.custom(
             modeName: box.get(id)!['mode'] as String,
@@ -156,7 +191,7 @@ class HabitStore {
   }
 
   List<String> daysForMode(String mode) {
-    for (final id in box.keys.cast<int>()) {
+    for (final id in habitIds) {
       final row = box.get(id);
       if (row?['mode'] == mode) {
         return List<String>.from(row?['days'] as List? ?? const []);
