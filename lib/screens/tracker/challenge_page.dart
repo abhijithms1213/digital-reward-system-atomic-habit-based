@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'rush_mode.dart';
+import 'task_notifications.dart';
 
 const _ink = Color(0xff14332a);
 const _muted = Color(0xff6b837b);
@@ -33,7 +34,38 @@ class ChallengePage extends StatefulWidget {
 }
 
 class _ChallengePageState extends State<ChallengePage>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  final notifications = TaskNotifications();
+  DateTime? deadline;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) notifications.clear();
+    final end = deadline;
+    if (end == null) return;
+    if (state == AppLifecycleState.paused) {
+      notifications.show(widget.name, end);
+    } else if (state == AppLifecycleState.resumed) {
+      final left = (end.difference(DateTime.now()).inMilliseconds / 1000)
+          .ceil();
+      timer?.cancel();
+      setState(() {
+        elapsed = total - left.clamp(0, duration);
+        if (elapsed < total) {
+          start();
+        } else {
+          deadline = null;
+        }
+      });
+    }
+  }
+
   int get preparation => RushMode.enabled.value ? 30 : 120;
   int elapsed = 0;
   Timer? timer;
@@ -114,7 +146,9 @@ class _ChallengePageState extends State<ChallengePage>
 
   void start() {
     if (!widget.encouragement && elapsed >= phraseTime) {
+      if (!practiceStarted) notifications.prepare();
       practiceStarted = true;
+      deadline ??= DateTime.now().add(Duration(seconds: total - elapsed));
     }
     final offset = elapsed;
     timer = Timer.periodic(const Duration(seconds: 1), (t) {
@@ -124,13 +158,19 @@ class _ChallengePageState extends State<ChallengePage>
         t.cancel();
         return;
       }
-      if (elapsed >= total) t.cancel();
+      if (elapsed >= total) {
+        t.cancel();
+        deadline = null;
+        if (practiceStarted) notifications.finished(widget.name);
+      }
     });
   }
 
   void toggle() => setState(() {
     if (timer?.isActive ?? false) {
       timer!.cancel();
+      deadline = null;
+      notifications.clear();
     } else {
       start();
     }
@@ -138,6 +178,8 @@ class _ChallengePageState extends State<ChallengePage>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    notifications.clear();
     timer?.cancel();
     breath.dispose();
     super.dispose();
