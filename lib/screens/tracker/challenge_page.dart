@@ -8,10 +8,12 @@ class ChallengePage extends StatefulWidget {
     required this.name,
     required this.plan,
     required this.day,
+    this.encouragement = false,
   });
   final String name;
   final Map plan;
   final int day;
+  final bool encouragement;
 
   @override
   State<ChallengePage> createState() => _ChallengePageState();
@@ -23,7 +25,9 @@ class _ChallengePageState extends State<ChallengePage> {
   Timer? timer;
   int get duration =>
       RushMode.enabled.value ? 60 : (widget.plan['minutes'] as int) * 60;
-  int get encouragementTime => RushMode.enabled.value ? 30 : 0;
+  int get phraseTime =>
+      widget.encouragement ? (RushMode.enabled.value ? 30 : 120) : preparation;
+  int get total => phraseTime + (widget.encouragement ? 0 : duration);
   @override
   void initState() {
     super.initState();
@@ -34,7 +38,7 @@ class _ChallengePageState extends State<ChallengePage> {
     final offset = elapsed;
     timer = Timer.periodic(const Duration(seconds: 1), (t) {
       setState(() => elapsed = offset + t.tick);
-      if (elapsed >= preparation + duration) t.cancel();
+      if (elapsed >= total) t.cancel();
     });
   }
 
@@ -46,24 +50,14 @@ class _ChallengePageState extends State<ChallengePage> {
 
   @override
   Widget build(BuildContext context) {
-    final before = elapsed < preparation;
-    final practiceFinished = elapsed >= preparation + duration;
-    final finished =
-        practiceFinished &&
-        (!RushMode.enabled.value ||
-            elapsed >= preparation + duration + encouragementTime);
-    final encouragement = RushMode.enabled.value && practiceFinished;
-    final remaining = before
-        ? preparation - elapsed
-        : encouragement
-        ? preparation + duration + encouragementTime - elapsed
-        : preparation + duration - elapsed;
-    final phrases = (widget.plan['affirmations'] as List)
-        .take(RushMode.enabled.value ? 3 : 5)
-        .toList();
-    final encouragements = (widget.plan['encouragements'] as List)
-        .take(RushMode.enabled.value ? 3 : 5)
-        .toList();
+    final before = elapsed < phraseTime;
+    final finished = elapsed >= total;
+    final remaining = before ? phraseTime - elapsed : total - elapsed;
+    final phrases =
+        (widget.plan[widget.encouragement ? 'encouragements' : 'affirmations']
+                as List)
+            .take(RushMode.enabled.value ? 3 : 5)
+            .toList();
     final goal = widget.plan['goal'] as String;
     final running = timer!.isActive;
     return Scaffold(
@@ -90,7 +84,13 @@ class _ChallengePageState extends State<ChallengePage> {
                   ),
                 const SizedBox(height: 32),
                 if (!finished) ...[
-                  Text(before ? 'Affirmations' : 'Practice time'),
+                  Text(
+                    widget.encouragement
+                        ? 'Encouragement'
+                        : before
+                        ? 'Affirmations'
+                        : 'Practice time',
+                  ),
                   const SizedBox(height: 20),
                   SizedBox.square(
                     dimension: 190,
@@ -99,13 +99,7 @@ class _ChallengePageState extends State<ChallengePage> {
                       children: [
                         Positioned.fill(
                           child: CircularProgressIndicator(
-                            value:
-                                remaining /
-                                (before
-                                    ? preparation
-                                    : encouragement
-                                    ? encouragementTime
-                                    : duration),
+                            value: remaining / (before ? phraseTime : duration),
                             strokeWidth: 8,
                             backgroundColor: const Color(0xffe6f5ed),
                           ),
@@ -120,13 +114,7 @@ class _ChallengePageState extends State<ChallengePage> {
                   const SizedBox(height: 32),
                   Text(
                     before
-                        ? phrases[(elapsed * phrases.length ~/ preparation)
-                              .clamp(0, phrases.length - 1)]
-                        : encouragement
-                        ? encouragements[((elapsed - preparation - duration) *
-                                  encouragements.length ~/
-                                  encouragementTime)
-                              .clamp(0, encouragements.length - 1)]
+                        ? phrases[elapsed * phrases.length ~/ phraseTime]
                         : 'Take this time for ${widget.name}.',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.titleLarge,
@@ -148,19 +136,18 @@ class _ChallengePageState extends State<ChallengePage> {
                     size: 64,
                     color: Color(0xff00b96b),
                   ),
-                  for (final phrase in widget.plan['encouragements'])
-                    Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: Text(
-                        phrase,
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                    ),
                   const SizedBox(height: 24),
                   FilledButton(
-                    onPressed: () => Navigator.pop(context, true),
-                    child: const Text('Continue to reward'),
+                    onPressed: () {
+                      if (widget.encouragement) {
+                        Navigator.pop(context);
+                      } else {
+                        Navigator.pop(context, true);
+                      }
+                    },
+                    child: Text(
+                      widget.encouragement ? 'Done' : 'Continue to reward',
+                    ),
                   ),
                 ],
               ],

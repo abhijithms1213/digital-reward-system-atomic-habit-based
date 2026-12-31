@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:drewardsystem/screens/tracker/add_habit_page.dart';
 import 'package:drewardsystem/screens/tracker/page.dart';
+import 'package:drewardsystem/screens/tracker/rush_mode.dart';
 import 'package:drewardsystem/screens/tracker/store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -47,15 +48,18 @@ void main() {
     }
     await tester.tap(find.text('Save habit'));
     await tester.pumpAndSettle();
+    RushMode.enabled.value = true;
+    addTearDown(() => RushMode.enabled.value = false);
     await tester.tap(find.byTooltip('Open reward for Meditation'));
     await tester.pumpAndSettle();
     expect(find.text('Calm'), findsOneWidget);
-    await tester.pump(const Duration(minutes: 1));
+    await tester.pump(const Duration(seconds: 15));
     expect(find.text('Focus'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 15));
+    expect(find.text('01:00'), findsOneWidget);
     await tester.pump(const Duration(minutes: 1));
-    expect(find.text('05:00'), findsOneWidget);
-    await tester.pump(const Duration(minutes: 5));
-    expect(find.text('Well done 4'), findsOneWidget);
+    expect(find.textContaining('Well done'), findsNothing);
+    expect(find.text('Continue to reward'), findsOneWidget);
     expect(store.box.values.single['days'], isEmpty);
   });
 

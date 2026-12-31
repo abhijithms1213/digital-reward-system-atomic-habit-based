@@ -20,10 +20,8 @@ class LottieController extends GetxController with GetTickerProviderStateMixin {
   final loading = false.obs;
   final todayDone = false.obs;
   final streak = 0.obs;
-  final encouragementsVisible = false.obs;
-  final encouragementIndex = 0.obs;
-  Timer? _encouragementTimer;
-  List<String> challengeEncouragements = const [];
+  final completedChallenge = Rxn<Map>();
+  int challengeDay = 1;
   final _animations = <AnimationController>[];
   final _players = <String, AudioPlayer>{};
   final _playerLoads = <String, Future<AudioPlayer>>{};
@@ -67,11 +65,6 @@ class LottieController extends GetxController with GetTickerProviderStateMixin {
   void onInit() {
     super.onInit();
     final initial = Get.arguments;
-    if (initial is Map && initial['challenge'] is Map) {
-      challengeEncouragements = List<String>.from(
-        (initial['challenge'] as Map)['encouragements'] as List? ?? const [],
-      );
-    }
     final initialCategory = initial is Categories
         ? initial
         : initial is Map && initial['category'] is Categories
@@ -233,6 +226,11 @@ class LottieController extends GetxController with GetTickerProviderStateMixin {
       final store = await HabitStore.open();
       await store.completeMode(mode, day);
       await refreshProgress();
+      final row = store.box.values.firstWhere((row) => row['mode'] == mode);
+      if (!isClosed && row['challenge'] is Map) {
+        challengeDay = (row['days'] as List).length.clamp(1, 90);
+        completedChallenge.value = row['challenge'];
+      }
       if (!isClosed && streak.value > previousStreak) {
         streakPulse.forward(from: 0);
       }
@@ -300,17 +298,6 @@ class LottieController extends GetxController with GetTickerProviderStateMixin {
         if (completesHabit) {
           await _recordCompletion(category.modeName, DateTime.now());
         }
-        if (challengeEncouragements.isNotEmpty) {
-          encouragementIndex.value = 0;
-          encouragementsVisible.value = true;
-          _encouragementTimer?.cancel();
-          _encouragementTimer = Timer.periodic(const Duration(seconds: 2), (_) {
-            if (challengeEncouragements.isEmpty || isClosed) return;
-            encouragementIndex.value =
-                (encouragementIndex.value + 1) %
-                challengeEncouragements.take(3).length;
-          });
-        }
       }
     } finally {
       if (!isClosed) busy.value = false;
@@ -320,7 +307,6 @@ class LottieController extends GetxController with GetTickerProviderStateMixin {
   @override
   void onClose() {
     _release?.cancel();
-    _encouragementTimer?.cancel();
     for (final animation in _animations) {
       animation.dispose();
     }

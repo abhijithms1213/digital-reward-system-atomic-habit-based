@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:drewardsystem/main.dart';
+import 'package:drewardsystem/screens/tracker/rush_mode.dart';
 import 'package:drewardsystem/screens/lottie/controller.dart';
 import 'package:drewardsystem/screens/tracker/store.dart';
 import 'package:flutter/material.dart';
@@ -128,6 +129,59 @@ void main() {
     expect(find.text('My habits'), findsOneWidget);
   });
 
+  for (final rush in [false, true]) {
+    testWidgets('Only one encouragement after reward, rush=$rush', (
+      tester,
+    ) async {
+      RushMode.enabled.value = rush;
+      addTearDown(() => RushMode.enabled.value = false);
+      await HabitStore(box).addCustom(
+        'Practice',
+        'med',
+        settings: {
+          'challenge': {
+            'goal': '',
+            'minutes': 5,
+            'affirmations': ['Ready', 'Focus'],
+            'encouragements': ['First', 'Second', 'Third', 'Fourth', 'Fifth'],
+          },
+        },
+      );
+      await tester.pumpWidget(const MyApp());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Open reward for Practice'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ready'), findsOneWidget);
+      await tester.pump(Duration(seconds: rush ? 90 : 420));
+      expect(find.text('First'), findsNothing);
+      await tester.tap(find.text('Continue to reward'));
+      await tester.pumpAndSettle();
+      expect(find.text('First'), findsNothing);
+      await tester.tap(find.bySemanticsLabel('Complete habit'));
+      await tester.pump();
+      for (final ms in [950, 500, 4500]) {
+        await tester.pump(Duration(milliseconds: ms));
+      }
+      await tester.pump();
+      expect(find.bySemanticsLabel('Complete habit'), findsNothing);
+      for (final word in [
+        'First',
+        'Second',
+        'Third',
+        if (!rush) ...['Fourth', 'Fifth'],
+      ]) {
+        expect(find.text(word), findsOneWidget);
+        expect(
+          find.textContaining(RegExp('^(First|Second|Third|Fourth|Fifth)\$')),
+          findsOneWidget,
+        );
+        await tester.pump(Duration(seconds: rush ? 10 : 24));
+      }
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('My habits'), findsOneWidget);
+    });
+  }
   testWidgets('Closing during a reward cancels animation work', (tester) async {
     final c = Get.put(LottieController());
     final reward = c.reward();
