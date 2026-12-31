@@ -47,28 +47,20 @@ class HabitStore {
         ? null
         : (await getApplicationSupportDirectory()).path;
     final store = HabitStore(await Hive.openBox<Map>(boxName, path: path));
-    for (final category in Categories.defaults) {
-      await store._ensureMode(category.modeName);
-    }
-    return store;
-  }
-
-  // Preserve existing history and keep the link even if the user renames a habit.
-  Future<void> _ensureMode(String mode) async {
-    int? match;
-    for (final id in habitIds) {
-      final row = box.get(id)!;
-      if (row['mode'] == mode) return;
-      if (row['mode'] == null &&
-          row['name'].toString().trim().toLowerCase() == mode.toLowerCase()) {
-        match = id;
+    // Built-in categories are reward animations, not habits. Older versions
+    // seeded one habit for every category; remove those legacy rows so users
+    // start with an empty tracker and add only the habits they want.
+    final builtInModes = Categories.defaults
+        .map((item) => item.modeName)
+        .toSet();
+    for (final id in store.habitIds.toList()) {
+      final row = store.box.get(id);
+      if (row?['custom'] != true &&
+          builtInModes.contains(row?['mode'])) {
+        await store.box.delete(id);
       }
     }
-    if (match == null) {
-      await box.add({'mode': mode, 'name': mode, 'days': <String>[]});
-    } else {
-      await box.put(match, {...box.get(match)!, 'mode': mode});
-    }
+    return store;
   }
 
   Future<void> completeMode(String mode, DateTime day) {
