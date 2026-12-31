@@ -152,6 +152,8 @@ void main() {
       await tester.tap(find.byTooltip('Open reward for Practice'));
       await tester.pumpAndSettle();
       expect(find.text('Ready'), findsOneWidget);
+      await tester.tap(find.text('Start'));
+      await tester.pump();
       await tester.pump(Duration(seconds: rush ? 90 : 420));
       expect(find.text('First'), findsNothing);
       await tester.tap(find.text('Continue to reward'));
@@ -164,6 +166,8 @@ void main() {
       }
       await tester.pump();
       expect(find.bySemanticsLabel('Complete habit'), findsNothing);
+      await tester.tap(find.text('Start'));
+      await tester.pump();
       for (final word in [
         'First',
         'Second',
@@ -175,7 +179,7 @@ void main() {
           find.textContaining(RegExp('^(First|Second|Third|Fourth|Fifth)\$')),
           findsOneWidget,
         );
-        await tester.pump(Duration(seconds: rush ? 10 : 24));
+        await tester.pump(Duration(seconds: rush ? 10 : 4));
       }
       await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();

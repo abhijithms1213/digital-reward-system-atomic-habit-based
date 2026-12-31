@@ -28,10 +28,11 @@ class _ChallengePageState extends State<ChallengePage> {
   int get phraseTime =>
       widget.encouragement ? (RushMode.enabled.value ? 30 : 120) : preparation;
   int get total => phraseTime + (widget.encouragement ? 0 : duration);
+
+  ///
   @override
   void initState() {
     super.initState();
-    start();
   }
 
   void start() {
@@ -59,7 +60,7 @@ class _ChallengePageState extends State<ChallengePage> {
             .take(RushMode.enabled.value ? 3 : 5)
             .toList();
     final goal = widget.plan['goal'] as String;
-    final running = timer!.isActive;
+    final running = timer?.isActive ?? false;
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -120,7 +121,7 @@ class _ChallengePageState extends State<ChallengePage> {
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   const SizedBox(height: 24),
-                  OutlinedButton(
+                  FilledButton(
                     onPressed: () => setState(() {
                       if (running) {
                         timer!.cancel();
@@ -128,7 +129,7 @@ class _ChallengePageState extends State<ChallengePage> {
                         start();
                       }
                     }),
-                    child: Text(running ? 'Pause' : 'Resume'),
+                    child: Text(running ? 'Pause' : 'Start'),
                   ),
                 ] else ...[
                   const Icon(

@@ -53,6 +53,8 @@ void main() {
     await tester.tap(find.byTooltip('Open reward for Meditation'));
     await tester.pumpAndSettle();
     expect(find.text('Calm'), findsOneWidget);
+    await tester.tap(find.text('Start'));
+    await tester.pump();
     await tester.pump(const Duration(seconds: 15));
     expect(find.text('Focus'), findsOneWidget);
     await tester.pump(const Duration(seconds: 15));
