@@ -24,7 +24,36 @@ class _AddHabitPageState extends State<AddHabitPage> {
     'How do you track it?',
     'Choose your reward',
     'Set a daily reminder',
+    'Choose your plan',
+    'Choose your habit',
+    'What feels good about it?',
+    'Set your daily timer',
+    'Words of encouragement',
   ];
+  bool challenge = false;
+  String preset = '';
+  String goal = '';
+  String minutes = '5';
+  final affirmations = List.filled(5, '');
+  final encouragements = List.filled(5, '');
+  bool get guided => direction == 'build' && challenge;
+  List<int> get flow => [
+    0,
+    if (direction == 'build') 5,
+    if (guided) ...[6, 7, 8, 9],
+    1,
+    2,
+    3,
+    4,
+  ];
+  int get position => flow.indexOf(step);
+  Map<String, dynamic> get plan => {
+    'preset': preset,
+    'goal': goal,
+    'minutes': minutes,
+    'affirmations': affirmations.toList(),
+    'encouragements': encouragements.toList(),
+  };
   final name = TextEditingController();
   final target = TextEditingController(text: '2');
   final scroll = ScrollController();
@@ -52,6 +81,14 @@ class _AddHabitPageState extends State<AddHabitPage> {
     name.text = data['name'] as String? ?? '';
     target.text = data['target'] as String? ?? '2';
     direction = data['direction'] as String? ?? 'build';
+    challenge = data['challenge'] == true;
+    if (data['plan'] case final Map saved) {
+      preset = saved['preset'];
+      goal = saved['goal'];
+      minutes = saved['minutes'];
+      affirmations.setAll(0, List<String>.from(saved['affirmations']));
+      encouragements.setAll(0, List<String>.from(saved['encouragements']));
+    }
     icon = data['icon'] as String? ?? 'book';
     color = Color(data['color'] as int? ?? HabitStyle.colors[3].toARGB32());
     repeat = data['repeat'] as String? ?? 'daily';
@@ -74,6 +111,11 @@ class _AddHabitPageState extends State<AddHabitPage> {
     try {
       await widget.store.saveDraft({
         'step': step,
+        'stepLabel': titles[step],
+        'position': position,
+        'total': flow.length,
+        'challenge': challenge,
+        'plan': plan,
         'name': name.text,
         'target': target.text,
         'direction': direction,
@@ -128,6 +170,17 @@ class _AddHabitPageState extends State<AddHabitPage> {
   Future<void> next() async {
     if (saving) return;
     String? message;
+    if (step == 6 && preset.isEmpty) message = 'Choose a habit to start.';
+    if (step == 7 && affirmations.every((s) => s.trim().isEmpty)) {
+      message = 'Add at least one affirmation.';
+    }
+    final duration = int.tryParse(minutes) ?? 0;
+    if (step == 8 && (duration < 1 || duration > 1440)) {
+      message = 'Enter 1 to 1440 whole minutes.';
+    }
+    if (step == 9 && encouragements.any((s) => s.trim().isEmpty)) {
+      message = 'Enter all five encouragements.';
+    }
     if (step == 1) message = validateName();
     if (step == 2 && repeat != 'daily') {
       final number = int.tryParse(target.text);
@@ -141,8 +194,8 @@ class _AddHabitPageState extends State<AddHabitPage> {
       setState(() => error = message);
       return;
     }
-    if (step < titles.length - 1) {
-      move(step + 1);
+    if (position < flow.length - 1) {
+      move(flow[position + 1]);
       return;
     }
     setState(() {
@@ -164,6 +217,16 @@ class _AddHabitPageState extends State<AddHabitPage> {
         draftId: widget.draftId,
         settings: {
           'kind': 'tick',
+          if (guided)
+            'challenge': {
+              ...plan,
+              'minutes': int.parse(minutes),
+              'goal': goal.trim(),
+              'affirmations': affirmations
+                  .map((s) => s.trim())
+                  .where((s) => s.isNotEmpty)
+                  .toList(),
+            },
           'direction': direction,
           'icon': icon,
           'color': color.toARGB32(),
@@ -215,7 +278,7 @@ class _AddHabitPageState extends State<AddHabitPage> {
     return PopScope(
       canPop: step == 0 && !saving,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !saving && step > 0) move(step - 1);
+        if (!didPop && !saving && step > 0) move(flow[position - 1]);
       },
       child: Scaffold(
         backgroundColor: const Color(0xfffbfcfb),
@@ -229,7 +292,7 @@ class _AddHabitPageState extends State<AddHabitPage> {
                 ? null
                 : () {
                     if (step > 0) {
-                      move(step - 1);
+                      move(flow[position - 1]);
                     } else {
                       Navigator.pop(context);
                     }
@@ -241,7 +304,7 @@ class _AddHabitPageState extends State<AddHabitPage> {
               padding: const EdgeInsets.only(right: 20),
               child: Center(
                 child: Text(
-                  '${step + 1} / ${titles.length}',
+                  '${position + 1} / ${flow.length}',
                   style: const TextStyle(color: Colors.black45),
                 ),
               ),
@@ -258,13 +321,13 @@ class _AddHabitPageState extends State<AddHabitPage> {
                 ),
                 child: Row(
                   children: List.generate(
-                    titles.length,
+                    flow.length,
                     (index) => Expanded(
                       child: Container(
                         height: 5,
                         margin: const EdgeInsets.symmetric(horizontal: 3),
                         decoration: BoxDecoration(
-                          color: index <= step
+                          color: index <= position
                               ? green
                               : const Color(0xffe5ebe7),
                           borderRadius: BorderRadius.circular(8),
@@ -291,6 +354,70 @@ class _AddHabitPageState extends State<AddHabitPage> {
                       const SizedBox(height: 28),
                       ...switch (step) {
                         0 => typeStep(),
+                        5 => [
+                          option(
+                            '90-day challenge',
+                            'Recommended · Daily affirmations and a timed practice',
+                            Icons.flag_outlined,
+                            challenge,
+                            () => setState(() => challenge = true),
+                          ),
+                          option(
+                            'Normal',
+                            'Track your habit at your own pace',
+                            Icons.check_circle_outline,
+                            !challenge,
+                            () => setState(() => challenge = false),
+                          ),
+                        ],
+                        6 => [
+                          for (final item in ['Meditation', 'Read a book'])
+                            option(
+                              item,
+                              item == 'Meditation'
+                                  ? 'Take a quiet moment'
+                                  : 'Make time for reading',
+                              item == 'Meditation'
+                                  ? Icons.self_improvement
+                                  : Icons.auto_stories,
+                              preset == item,
+                              () => setState(() {
+                                if (preset == item) return;
+                                preset = item;
+                                name.text = item;
+                                icon = item == 'Meditation' ? 'heart' : 'book';
+                                reward = item == 'Meditation'
+                                    ? 'med'
+                                    : 'reading';
+                              }),
+                            ),
+                          section('Goal · Recommended'),
+                          TextFormField(
+                            key: const ValueKey('goal'),
+                            initialValue: goal,
+                            onChanged: (v) => goal = v,
+                            maxLength: 160,
+                            decoration: const InputDecoration(
+                              labelText: 'Your goal (optional)',
+                            ),
+                          ),
+                        ],
+                        7 => messages(affirmations, true),
+                        8 => [
+                          info(
+                            'After two minutes of affirmations, spend this time doing your habit.',
+                          ),
+                          TextFormField(
+                            key: const ValueKey('minutes'),
+                            initialValue: minutes,
+                            onChanged: (v) => minutes = v,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'Minutes',
+                            ),
+                          ),
+                        ],
+                        9 => messages(encouragements, false),
                         1 => nameStep(),
                         2 => trackingStep(),
                         3 => rewardStep(),
@@ -436,6 +563,24 @@ class _AddHabitPageState extends State<AddHabitPage> {
       ),
     );
   }
+
+  List<Widget> messages(List<String> values, bool before) => [
+    info(
+      before
+          ? 'Write up to five positive things you look forward to. For example, “I feel calmer after I meditate.”'
+          : 'Write five encouraging words or short phrases for yourself.',
+    ),
+    for (var i = 0; i < 5; i++)
+      TextFormField(
+        key: ValueKey('$step-$i'),
+        initialValue: values[i],
+        onChanged: (v) => values[i] = v,
+        maxLength: 120,
+        decoration: InputDecoration(
+          labelText: "${before ? 'Affirmation' : 'Encouragement'} ${i + 1}",
+        ),
+      ),
+  ];
 
   List<Widget> typeStep() => [
     option(

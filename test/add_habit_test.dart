@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:drewardsystem/screens/tracker/add_habit_page.dart';
+import 'package:drewardsystem/screens/tracker/page.dart';
 import 'package:drewardsystem/screens/tracker/store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +21,43 @@ void main() {
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('Challenge runs affirmations then practice and encouragements', (
+    tester,
+  ) async {
+    await tester.pumpWidget(MaterialApp(home: TrackerPage(store: store)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add habit'));
+    await tester.pumpAndSettle();
+    await next(tester);
+    await tester.tap(find.text('90-day challenge'));
+    await next(tester);
+    await tester.tap(find.text('Meditation'));
+    await next(tester);
+    await tester.enterText(find.byType(TextField).first, 'Calm');
+    await tester.enterText(find.byType(TextField).at(1), 'Focus');
+    await next(tester);
+    expect(find.text('5'), findsOneWidget);
+    await next(tester);
+    for (var i = 0; i < 5; i++) {
+      await tester.enterText(find.byType(TextField).at(i), 'Well done $i');
+    }
+    for (var i = 0; i < 4; i++) {
+      await next(tester);
+    }
+    await tester.tap(find.text('Save habit'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Open reward for Meditation'));
+    await tester.pumpAndSettle();
+    expect(find.text('Calm'), findsOneWidget);
+    await tester.pump(const Duration(minutes: 1));
+    expect(find.text('Focus'), findsOneWidget);
+    await tester.pump(const Duration(minutes: 1));
+    expect(find.text('05:00'), findsOneWidget);
+    await tester.pump(const Duration(minutes: 5));
+    expect(find.text('Well done 4'), findsOneWidget);
+    expect(store.box.values.single['days'], isEmpty);
+  });
 
   testWidgets('Setup validates names and retains choices when going back', (
     tester,
@@ -78,6 +116,7 @@ void main() {
     'Holding previews only while held and does not select the reward',
     (tester) async {
       await tester.pumpWidget(MaterialApp(home: AddHabitPage(store: store)));
+      await next(tester);
       await next(tester);
       await tester.enterText(find.byType(TextField).first, 'Walk');
       await next(tester);

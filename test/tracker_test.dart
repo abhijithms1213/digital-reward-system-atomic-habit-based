@@ -51,6 +51,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Normal'));
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'Walk');
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();

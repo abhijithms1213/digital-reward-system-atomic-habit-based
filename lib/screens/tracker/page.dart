@@ -8,6 +8,7 @@ import 'add_habit_page.dart';
 import 'habit_style.dart';
 import 'reminders.dart';
 import 'drafts_page.dart';
+import 'challenge_page.dart';
 
 class TrackerPage extends StatefulWidget {
   const TrackerPage({super.key, this.store, this.mode});
@@ -234,6 +235,18 @@ class _TrackerPageState extends State<TrackerPage> {
 
   Future<void> openReward(HabitStore store, int id) async {
     var row = store.box.get(id)!;
+    if (row['challenge'] case final Map plan) {
+      final count = (row['days'] as List).length;
+      if (count < 90 && !store.isDoneToday(row['mode'])) {
+        final finished = await Navigator.of(context).push<bool>(
+          MaterialPageRoute(
+            builder: (_) =>
+                ChallengePage(name: row['name'], plan: plan, day: count + 1),
+          ),
+        );
+        if (!mounted || finished != true) return;
+      }
+    }
     if (row['mode'] == null) {
       // Link older habits to a reward without losing their check-in history.
       try {
@@ -311,9 +324,14 @@ class _TrackerPageState extends State<TrackerPage> {
               ),
               if (store.draftIds.isNotEmpty)
                 TextButton.icon(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => DraftsPage(store: store)),
-                  ),
+                  onPressed: () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => DraftsPage(store: store),
+                      ),
+                    );
+                    if (mounted) setState(() {});
+                  },
                   icon: const Icon(Icons.edit_note_rounded, size: 18),
                   label: Text('Drafts (${store.draftIds.length})'),
                 ),
@@ -683,6 +701,8 @@ class _TrackerPageState extends State<TrackerPage> {
   String habitSummary(Map row, Set<String> checked, List<DateTime> days) {
     final labels = <String>[
       row['direction'] == 'quit' ? 'Quit habit' : 'Build habit',
+      if (row['challenge'] != null)
+        '${checked.length.clamp(0, 90)}/90 days completed',
       if (row['repeat'] == 'weekly' && row['kind'] == 'measurable')
         '${days.fold<double>(0, (total, day) => total + ((row['amounts']?[HabitStore.dayKey(day)] as num?)?.toDouble() ?? 0))}/${row['target']} ${row['unit']} this week'
       else if (row['repeat'] == 'weekly')

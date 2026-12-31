@@ -13,9 +13,11 @@ class DraftsPage extends StatefulWidget {
 
 class _DraftsPageState extends State<DraftsPage> {
   Future<void> resume(int id) async {
-    await Navigator.of(context).push<bool>(MaterialPageRoute(
-      builder: (_) => AddHabitPage(store: widget.store, draftId: id),
-    ));
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => AddHabitPage(store: widget.store, draftId: id),
+      ),
+    );
     if (mounted) setState(() {});
   }
 
@@ -27,7 +29,10 @@ class _DraftsPageState extends State<DraftsPage> {
       appBar: AppBar(
         backgroundColor: const Color(0xfffbfcfb),
         surfaceTintColor: Colors.transparent,
-        title: const Text('Drafts', style: TextStyle(fontWeight: FontWeight.w700)),
+        title: const Text(
+          'Drafts',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
       ),
       body: drafts.isEmpty
           ? const Center(child: Text('No saved drafts yet.'))
@@ -43,8 +48,11 @@ class _DraftsPageState extends State<DraftsPage> {
                 final name = (data['name'] as String? ?? '').trim();
                 final step = ((data['step'] as int?) ?? 0).clamp(0, 4);
                 const steps = [
-                  'Habit type', 'Name and style', 'Tracking goal',
-                  'Reward animation', 'Daily reminder',
+                  'Habit type',
+                  'Name and style',
+                  'Tracking goal',
+                  'Reward animation',
+                  'Daily reminder',
                 ];
                 return Card(
                   elevation: 0,
@@ -55,13 +63,20 @@ class _DraftsPageState extends State<DraftsPage> {
                   ),
                   child: ListTile(
                     contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 10,
+                      horizontal: 16,
+                      vertical: 10,
                     ),
-                    leading: const Icon(Icons.edit_note_rounded,
-                      color: Color(0xff318562)),
-                    title: Text(name.isEmpty ? 'Untitled habit' : name,
-                      style: const TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: Text('Step ${step + 1} of 5 · ${steps[step]}'),
+                    leading: const Icon(
+                      Icons.edit_note_rounded,
+                      color: Color(0xff318562),
+                    ),
+                    title: Text(
+                      name.isEmpty ? 'Untitled habit' : name,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      'Step ${(data['position'] ?? step) + 1} of ${data['total'] ?? 5} · ${data['stepLabel'] ?? steps[step]}',
+                    ),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => resume(id),
                   ),
