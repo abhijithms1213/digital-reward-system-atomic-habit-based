@@ -291,7 +291,13 @@ class _TrackerPageState extends State<TrackerPage> {
             (item) => item.modeName == mode,
             orElse: () => Categories.defaults.first,
           );
-    await Get.toNamed('/reward', arguments: category);
+    await Get.toNamed(
+      '/reward',
+      arguments: {
+        'category': category,
+        if (row['challenge'] is Map) 'challenge': row['challenge'],
+      },
+    );
     if (mounted) setState(() {});
   }
 

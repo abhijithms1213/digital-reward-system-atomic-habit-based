@@ -26,6 +26,63 @@ class LottiePage extends GetView<LottieController> {
         child: Stack(
           children: [
             Positioned.fill(
+              child: Obx(() {
+                if (!c.encouragementsVisible.value) {
+                  return const SizedBox.shrink();
+                }
+                return Container(
+                  color: Colors.white,
+                  padding: const EdgeInsets.fromLTRB(28, 110, 28, 40),
+                  child: Column(
+                    children: [
+                      const Icon(
+                        Icons.favorite_rounded,
+                        color: Color(0xff00b96b),
+                        size: 54,
+                      ),
+                      const SizedBox(height: 20),
+                      const Text(
+                        'Keep going',
+                        style: TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      Expanded(
+                        child: ListView(
+                          children: [
+                            for (final word in c.challengeEncouragements.take(
+                              3,
+                            ))
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 10,
+                                ),
+                                child: Text(
+                                  word,
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context).textTheme.titleLarge,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 54,
+                        child: FilledButton(
+                          onPressed: () =>
+                              c.encouragementsVisible.value = false,
+                          child: const Text('Done'),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+            ),
+            Positioned.fill(
               top: 56,
               bottom: 124,
               child: Center(

@@ -20,6 +20,8 @@ class LottieController extends GetxController with GetTickerProviderStateMixin {
   final loading = false.obs;
   final todayDone = false.obs;
   final streak = 0.obs;
+  final encouragementsVisible = false.obs;
+  List<String> challengeEncouragements = const [];
   final _animations = <AnimationController>[];
   final _players = <String, AudioPlayer>{};
   final _playerLoads = <String, Future<AudioPlayer>>{};
@@ -63,12 +65,22 @@ class LottieController extends GetxController with GetTickerProviderStateMixin {
   void onInit() {
     super.onInit();
     final initial = Get.arguments;
-    if (initial is Categories) {
+    if (initial is Map && initial['challenge'] is Map) {
+      challengeEncouragements = List<String>.from(
+        (initial['challenge'] as Map)['encouragements'] as List? ?? const [],
+      );
+    }
+    final initialCategory = initial is Categories
+        ? initial
+        : initial is Map && initial['category'] is Categories
+        ? initial['category'] as Categories
+        : null;
+    if (initialCategory != null) {
       final category = categories.firstWhere(
-        (item) => item.modeName == initial.modeName,
+        (item) => item.modeName == initialCategory.modeName,
         orElse: () {
-          categories.add(initial);
-          return initial;
+          categories.add(initialCategory);
+          return initialCategory;
         },
       );
       selected.value = category;
@@ -285,6 +297,9 @@ class LottieController extends GetxController with GetTickerProviderStateMixin {
         _reset();
         if (completesHabit) {
           await _recordCompletion(category.modeName, DateTime.now());
+        }
+        if (challengeEncouragements.isNotEmpty) {
+          encouragementsVisible.value = true;
         }
       }
     } finally {
