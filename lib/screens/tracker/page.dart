@@ -9,6 +9,7 @@ import 'habit_style.dart';
 import 'reminders.dart';
 import 'drafts_page.dart';
 import 'challenge_page.dart';
+import 'rush_mode.dart';
 
 class TrackerPage extends StatefulWidget {
   const TrackerPage({super.key, this.store, this.mode});
@@ -195,6 +196,19 @@ class _TrackerPageState extends State<TrackerPage> {
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         surfaceTintColor: Colors.transparent,
+        actions: widget.mode == null
+            ? [
+                const Text('Rush mode', style: TextStyle(fontSize: 12)),
+                ValueListenableBuilder<bool>(
+                  valueListenable: RushMode.enabled,
+                  builder: (_, value, __) => Switch(
+                    value: value,
+                    onChanged: (enabled) => RushMode.enabled.value = enabled,
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ]
+            : null,
       ),
       floatingActionButton: widget.mode == null
           ? FutureBuilder<HabitStore>(
