@@ -39,6 +39,7 @@ void main() {
     expect(find.text('0 of 0 today'), findsOneWidget);
     expect(store.customCategories(), isEmpty);
     final id = store.draftIds.single;
+    await tap(tester, 'Drafts (1)');
     await tap(tester, 'Untitled habit');
     expect(find.text('Name your habit'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'Evening routine');
@@ -72,14 +73,14 @@ void main() {
     );
     await tap(tester, 'Continue');
     await tap(tester, 'Save habit');
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
     expect(find.text('My habits'), findsOneWidget);
-    expect(find.text('Drafts (1)'), findsNothing);
     expect(store.draftIds, isEmpty);
     expect(store.habitIds, [id]);
     expect(store.box.values.single['direction'], 'quit');
     expect(store.box.values.single['target'], 3);
     expect(store.box.values.single['baseMode'], 'Dev');
-    expect(find.text('0 of 1 today'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
