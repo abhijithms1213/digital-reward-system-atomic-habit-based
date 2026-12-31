@@ -5,7 +5,6 @@ import 'package:lottie/lottie.dart';
 
 import '../../core/constants/app_assets.dart';
 import 'controller.dart';
-import 'model/habit_models.dart';
 import '../tracker/page.dart';
 import 'widgets/mini_tasks.dart';
 
@@ -177,64 +176,19 @@ class LottiePage extends GetView<LottieController> {
                 top: 10,
                 right: 10,
                 child: Obx(
-                  () => Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Container(
-                        width: 70,
-                        height: 35,
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: .04),
-                          borderRadius: BorderRadius.circular(25),
-                          border: Border.all(color: Colors.white),
-                        ),
-                        child: DropdownButton<Categories>(
-                          value: c.selected.value,
-                          isExpanded: true,
-                          alignment: Alignment.center,
-                          icon: const SizedBox.shrink(),
-                          underline: const SizedBox.shrink(),
-                          dropdownColor: const Color(0xFFF9FAFB),
-                          borderRadius: BorderRadius.circular(12),
-                          menuMaxHeight: 300,
-                          items: [
-                            for (final category in c.categories)
-                              DropdownMenuItem(
-                                value: category,
-                                child: Center(
-                                  child: Text(
-                                    category.label,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: c.busy.value
-                                          ? FontWeight.w400
-                                          : FontWeight.w600,
-                                      color: Colors.black87,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                          onChanged: c.busy.value ? null : c.select,
+                  () => Tooltip(
+                    message: 'About',
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: c.busy.value ? null : () => Get.toNamed('/about'),
+                      child: const Padding(
+                        padding: EdgeInsets.fromLTRB(15, 6, 5, 14),
+                        child: Icon(
+                          Icons.chevron_left_sharp,
+                          color: Color.fromARGB(83, 0, 0, 0),
                         ),
                       ),
-                      Tooltip(
-                        message: 'About',
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: c.busy.value
-                              ? null
-                              : () => Get.toNamed('/about'),
-                          child: const Padding(
-                            padding: EdgeInsets.fromLTRB(15, 6, 5, 14),
-                            child: Icon(
-                              Icons.chevron_left_sharp,
-                              color: Color.fromARGB(83, 0, 0, 0),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
