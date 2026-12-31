@@ -37,14 +37,24 @@ class _ChallengePageState extends State<ChallengePage>
   int get preparation => RushMode.enabled.value ? 30 : 120;
   int elapsed = 0;
   Timer? timer;
+  bool practiceStarted = false;
   int get duration => RushMode.enabled.value ? 60 : (_minutes * 60);
-  int get phraseTime =>
-      widget.encouragement ? (RushMode.enabled.value ? 30 : 120) : preparation;
+  int get phraseTime => RushMode.enabled.value
+      ? 30
+      : _readMinutes(
+              widget.encouragement ? 'encouragementMinutes' : 'cravingMinutes',
+            ) *
+            60;
   int get total => phraseTime + (widget.encouragement ? 0 : duration);
 
   int get _minutes {
     final value = widget.plan['minutes'];
     return value is num ? value.toInt() : int.tryParse('$value') ?? 5;
+  }
+
+  int _readMinutes(String key) {
+    final value = widget.plan[key];
+    return value is num ? value.toInt() : int.tryParse('$value') ?? 1;
   }
 
   List<String> get _phrases {
@@ -103,9 +113,17 @@ class _ChallengePageState extends State<ChallengePage>
   }
 
   void start() {
+    if (!widget.encouragement && elapsed >= phraseTime) {
+      practiceStarted = true;
+    }
     final offset = elapsed;
     timer = Timer.periodic(const Duration(seconds: 1), (t) {
       setState(() => elapsed = offset + t.tick);
+      if (!widget.encouragement && !practiceStarted && elapsed >= phraseTime) {
+        elapsed = phraseTime;
+        t.cancel();
+        return;
+      }
       if (elapsed >= total) t.cancel();
     });
   }
@@ -131,6 +149,8 @@ class _ChallengePageState extends State<ChallengePage>
     final finished = elapsed >= total;
     final running = timer?.isActive ?? false;
     final started = running || elapsed > 0;
+    final waitingForTask =
+        !widget.encouragement && !before && !practiceStarted && !finished;
     final phrases = _phrases;
 
     final count = phrases.isEmpty ? 1 : phrases.length;
@@ -138,11 +158,6 @@ class _ChallengePageState extends State<ChallengePage>
     final slotEnd = ((index + 1) * phraseTime / count).ceil();
     // Fade out during the last 2 seconds of each phrase, but not while paused.
     final visible = !running || elapsed < slotEnd - 2;
-
-    // During practice the sentence moves to a new spot every 12 seconds.
-    const step = 12;
-    final turn = before ? 0 : (elapsed - phraseTime) ~/ step;
-    final turnEnd = (phraseTime + (turn + 1) * step).clamp(0, total);
 
     final Widget content;
     if (finished) {
@@ -159,14 +174,7 @@ class _ChallengePageState extends State<ChallengePage>
         text: phrases.isEmpty ? widget.name : phrases[index],
       );
     } else {
-      content = _moving(
-        key: ValueKey('practice$turn'),
-        spot: count + turn,
-        running: running,
-        visible: !running || elapsed < turnEnd - 2,
-        ms: step * 1000,
-        text: 'Take this time for ${widget.name}.',
-      );
+      content = const SizedBox.shrink();
     }
 
     final remaining = before ? phraseTime - elapsed : total - elapsed;
@@ -230,7 +238,7 @@ class _ChallengePageState extends State<ChallengePage>
                   ],
                 ),
               ),
-              if (started && !finished)
+              if (started && !finished && !waitingForTask)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                   child: Row(
@@ -260,7 +268,21 @@ class _ChallengePageState extends State<ChallengePage>
                     ],
                   ),
                 ),
-              if (!started && !finished)
+              if (waitingForTask)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 28),
+                  child: FilledButton(
+                    onPressed: toggle,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _ink,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(180, 56),
+                      shape: const StadiumBorder(),
+                    ),
+                    child: const Text('Start task'),
+                  ),
+                )
+              else if (!started && !finished)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 28),
                   child: FilledButton(

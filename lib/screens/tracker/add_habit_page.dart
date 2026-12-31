@@ -34,6 +34,9 @@ class _AddHabitPageState extends State<AddHabitPage> {
   String preset = '';
   String goal = '';
   String minutes = '5';
+  bool advanced = false;
+  String cravingMinutes = '1';
+  String encouragementMinutes = '1';
   final affirmations = List.filled(5, '');
   final encouragements = List.filled(5, '');
   bool get guided => direction == 'build' && challenge;
@@ -51,6 +54,8 @@ class _AddHabitPageState extends State<AddHabitPage> {
     'preset': preset,
     'goal': goal,
     'minutes': minutes,
+    'cravingMinutes': cravingMinutes,
+    'encouragementMinutes': encouragementMinutes,
     'affirmations': affirmations.toList(),
     'encouragements': encouragements.toList(),
   };
@@ -226,6 +231,16 @@ class _AddHabitPageState extends State<AddHabitPage> {
                   .map((s) => s.trim())
                   .where((s) => s.isNotEmpty)
                   .toList(),
+              'encouragements': encouragements
+                  .map((s) => s.trim())
+                  .where((s) => s.isNotEmpty)
+                  .toList(),
+              'cravingMinutes': advanced
+                  ? int.tryParse(cravingMinutes) ?? 1
+                  : 1,
+              'encouragementMinutes': advanced
+                  ? int.tryParse(encouragementMinutes) ?? 1
+                  : 1,
             },
           'direction': direction,
           'icon': icon,
@@ -416,6 +431,31 @@ class _AddHabitPageState extends State<AddHabitPage> {
                               labelText: 'Minutes',
                             ),
                           ),
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text('Advanced timing'),
+                            value: advanced,
+                            onChanged: (value) =>
+                                setState(() => advanced = value),
+                          ),
+                          if (advanced) ...[
+                            TextFormField(
+                              initialValue: cravingMinutes,
+                              onChanged: (v) => cravingMinutes = v,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'Affirmation time (minutes)',
+                              ),
+                            ),
+                            TextFormField(
+                              initialValue: encouragementMinutes,
+                              onChanged: (v) => encouragementMinutes = v,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'Encouragement time (minutes)',
+                              ),
+                            ),
+                          ],
                         ],
                         9 => messages(encouragements, false),
                         1 => nameStep(),
