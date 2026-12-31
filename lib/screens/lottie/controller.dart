@@ -21,6 +21,8 @@ class LottieController extends GetxController with GetTickerProviderStateMixin {
   final todayDone = false.obs;
   final streak = 0.obs;
   final encouragementsVisible = false.obs;
+  final encouragementIndex = 0.obs;
+  Timer? _encouragementTimer;
   List<String> challengeEncouragements = const [];
   final _animations = <AnimationController>[];
   final _players = <String, AudioPlayer>{};
@@ -299,7 +301,15 @@ class LottieController extends GetxController with GetTickerProviderStateMixin {
           await _recordCompletion(category.modeName, DateTime.now());
         }
         if (challengeEncouragements.isNotEmpty) {
+          encouragementIndex.value = 0;
           encouragementsVisible.value = true;
+          _encouragementTimer?.cancel();
+          _encouragementTimer = Timer.periodic(const Duration(seconds: 2), (_) {
+            if (challengeEncouragements.isEmpty || isClosed) return;
+            encouragementIndex.value =
+                (encouragementIndex.value + 1) %
+                challengeEncouragements.take(3).length;
+          });
         }
       }
     } finally {
@@ -310,6 +320,7 @@ class LottieController extends GetxController with GetTickerProviderStateMixin {
   @override
   void onClose() {
     _release?.cancel();
+    _encouragementTimer?.cancel();
     for (final animation in _animations) {
       animation.dispose();
     }

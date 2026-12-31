@@ -88,22 +88,22 @@ class LottiePage extends GetView<LottieController> {
                       ),
                       const SizedBox(height: 24),
                       Expanded(
-                        child: ListView(
-                          children: [
-                            for (final word in c.challengeEncouragements.take(
-                              3,
-                            ))
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 10,
-                                ),
-                                child: Text(
-                                  word,
-                                  textAlign: TextAlign.center,
-                                  style: Theme.of(context).textTheme.titleLarge,
-                                ),
+                        child: Center(
+                          child: Obx(() {
+                            final words = c.challengeEncouragements
+                                .take(3)
+                                .toList();
+                            if (words.isEmpty) return const SizedBox.shrink();
+                            return AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 450),
+                              child: Text(
+                                words[c.encouragementIndex.value],
+                                key: ValueKey(c.encouragementIndex.value),
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.titleLarge,
                               ),
-                          ],
+                            );
+                          }),
                         ),
                       ),
                       SizedBox(
