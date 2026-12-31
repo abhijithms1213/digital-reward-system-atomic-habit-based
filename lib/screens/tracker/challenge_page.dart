@@ -2,6 +2,19 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'rush_mode.dart';
 
+const _ink = Color(0xff14332a);
+const _muted = Color(0xff6b837b);
+const _green = Color(0xff00a862);
+
+// Soft sky for each phrase: mint, sky, lilac, peach, butter.
+const _tints = [
+  Color(0xffe3f6ec),
+  Color(0xffe4f1fb),
+  Color(0xffefeafb),
+  Color(0xfffdeee6),
+  Color(0xfffcf5dc),
+];
+
 class ChallengePage extends StatefulWidget {
   const ChallengePage({
     super.key,
@@ -19,20 +32,74 @@ class ChallengePage extends StatefulWidget {
   State<ChallengePage> createState() => _ChallengePageState();
 }
 
-class _ChallengePageState extends State<ChallengePage> {
+class _ChallengePageState extends State<ChallengePage>
+    with SingleTickerProviderStateMixin {
   int get preparation => RushMode.enabled.value ? 30 : 120;
   int elapsed = 0;
   Timer? timer;
-  int get duration =>
-      RushMode.enabled.value ? 60 : (widget.plan['minutes'] as int) * 60;
+  int get duration => RushMode.enabled.value ? 60 : (_minutes * 60);
   int get phraseTime =>
       widget.encouragement ? (RushMode.enabled.value ? 30 : 120) : preparation;
   int get total => phraseTime + (widget.encouragement ? 0 : duration);
 
-  ///
-  @override
-  void initState() {
-    super.initState();
+  int get _minutes {
+    final value = widget.plan['minutes'];
+    return value is num ? value.toInt() : int.tryParse('$value') ?? 5;
+  }
+
+  List<String> get _phrases {
+    final value =
+        widget.plan[widget.encouragement ? 'encouragements' : 'affirmations'];
+    if (value is! Iterable) return const [];
+    return value
+        .map((item) => item.toString().trim())
+        .where((item) => item.isNotEmpty)
+        .take(RushMode.enabled.value ? 3 : 5)
+        .toList();
+  }
+
+  /// Slow "breathing" glow behind the words.
+  late final AnimationController breath = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 6),
+  )..repeat(reverse: true);
+
+  /// Where lines appear. Shuffled each time the page opens.
+  /// Kept at or below the middle so the upward rise stays on screen.
+  late final List<Alignment> spots = [
+    const Alignment(-1, 0),
+    const Alignment(1, 0.3),
+    const Alignment(0, 0.9),
+    const Alignment(-1, 0.7),
+    const Alignment(1, 0.8),
+    const Alignment(0, 0.2),
+  ]..shuffle();
+
+  Widget _moving({
+    required Key key,
+    required int spot,
+    required bool running,
+    required bool visible,
+    required int ms,
+    required String text,
+  }) {
+    return Align(
+      key: key,
+      alignment: spots[spot % spots.length],
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 280),
+        child: _Rise(
+          running: running,
+          duration: Duration(milliseconds: ms),
+          child: AnimatedOpacity(
+            opacity: visible ? 1 : 0,
+            duration: const Duration(milliseconds: 1800),
+            curve: Curves.easeInOut,
+            child: _Words(text),
+          ),
+        ),
+      ),
+    );
   }
 
   void start() {
@@ -43,9 +110,18 @@ class _ChallengePageState extends State<ChallengePage> {
     });
   }
 
+  void toggle() => setState(() {
+    if (timer?.isActive ?? false) {
+      timer!.cancel();
+    } else {
+      start();
+    }
+  });
+
   @override
   void dispose() {
     timer?.cancel();
+    breath.dispose();
     super.dispose();
   }
 
@@ -53,108 +129,318 @@ class _ChallengePageState extends State<ChallengePage> {
   Widget build(BuildContext context) {
     final before = elapsed < phraseTime;
     final finished = elapsed >= total;
-    final remaining = before ? phraseTime - elapsed : total - elapsed;
-    final phrases =
-        (widget.plan[widget.encouragement ? 'encouragements' : 'affirmations']
-                as List)
-            .take(RushMode.enabled.value ? 3 : 5)
-            .toList();
-    final goal = widget.plan['goal'] as String;
     final running = timer?.isActive ?? false;
+    final started = running || elapsed > 0;
+    final phrases = _phrases;
+
+    final count = phrases.isEmpty ? 1 : phrases.length;
+    final index = (elapsed * count ~/ phraseTime).clamp(0, count - 1);
+    final slotEnd = ((index + 1) * phraseTime / count).ceil();
+    // Fade out during the last 2 seconds of each phrase, but not while paused.
+    final visible = !running || elapsed < slotEnd - 2;
+
+    // During practice the sentence moves to a new spot every 12 seconds.
+    const step = 12;
+    final turn = before ? 0 : (elapsed - phraseTime) ~/ step;
+    final turnEnd = (phraseTime + (turn + 1) * step).clamp(0, total);
+
+    final Widget content;
+    if (finished) {
+      content = _centred('done', _done());
+    } else if (!started) {
+      content = _centred('intro', _intro());
+    } else if (before) {
+      content = _moving(
+        key: ValueKey(index),
+        spot: index,
+        running: running,
+        visible: visible,
+        ms: phraseTime * 1000 ~/ count,
+        text: phrases.isEmpty ? widget.name : phrases[index],
+      );
+    } else {
+      content = _moving(
+        key: ValueKey('practice$turn'),
+        spot: count + turn,
+        running: running,
+        visible: !running || elapsed < turnEnd - 2,
+        ms: step * 1000,
+        text: 'Take this time for ${widget.name}.',
+      );
+    }
+
+    final remaining = before ? phraseTime - elapsed : total - elapsed;
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
         title: Text('Day ${widget.day} of 90'),
-        backgroundColor: Colors.white,
+        centerTitle: true,
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        foregroundColor: _ink,
+        elevation: 0,
       ),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(28),
-            child: Column(
-              children: [
-                Text(
-                  widget.name,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.headlineMedium,
-                ),
-                if (goal.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Text(goal, textAlign: TextAlign.center),
-                  ),
-                const SizedBox(height: 32),
-                if (!finished) ...[
-                  Text(
-                    widget.encouragement
-                        ? 'Encouragement'
-                        : before
-                        ? 'Affirmations'
-                        : 'Practice time',
-                  ),
-                  const SizedBox(height: 20),
-                  SizedBox.square(
-                    dimension: 190,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        Positioned.fill(
-                          child: CircularProgressIndicator(
-                            value: remaining / (before ? phraseTime : duration),
-                            strokeWidth: 8,
-                            backgroundColor: const Color(0xffe6f5ed),
-                          ),
-                        ),
-                        Text(
-                          '${(remaining ~/ 60).toString().padLeft(2, '0')}:${(remaining % 60).toString().padLeft(2, '0')}',
-                          style: Theme.of(context).textTheme.displaySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-                  Text(
-                    before
-                        ? phrases[elapsed * phrases.length ~/ phraseTime]
-                        : 'Take this time for ${widget.name}.',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 24),
-                  FilledButton(
-                    onPressed: () => setState(() {
-                      if (running) {
-                        timer!.cancel();
-                      } else {
-                        start();
-                      }
-                    }),
-                    child: Text(running ? 'Pause' : 'Start'),
-                  ),
-                ] else ...[
-                  const Icon(
-                    Icons.check_circle_rounded,
-                    size: 64,
-                    color: Color(0xff00b96b),
-                  ),
-                  const SizedBox(height: 24),
-                  FilledButton(
-                    onPressed: () {
-                      if (widget.encouragement) {
-                        Navigator.pop(context);
-                      } else {
-                        Navigator.pop(context, true);
-                      }
-                    },
-                    child: Text(
-                      widget.encouragement ? 'Done' : 'Continue to reward',
-                    ),
-                  ),
-                ],
-              ],
-            ),
+      body: AnimatedContainer(
+        duration: const Duration(seconds: 3),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [_tints[index % _tints.length], Colors.white],
           ),
         ),
+        child: SafeArea(
+          child: Column(
+            children: [
+              Expanded(
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    ScaleTransition(
+                      scale: Tween(begin: 0.8, end: 1.15).animate(
+                        CurvedAnimation(
+                          parent: breath,
+                          curve: Curves.easeInOut,
+                        ),
+                      ),
+                      child: Container(
+                        width: 320,
+                        height: 320,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: RadialGradient(
+                            colors: [Colors.white, Color(0x00ffffff)],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned.fill(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 16,
+                        ),
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 500),
+                          child: content,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (started && !finished)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _tile(
+                        child: Text(
+                          '${(remaining ~/ 60).toString().padLeft(2, '0')}:${(remaining % 60).toString().padLeft(2, '0')}',
+                          style: const TextStyle(
+                            color: _muted,
+                            fontSize: 14,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                      _tile(
+                        onTap: toggle,
+                        child: Icon(
+                          running
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                          color: _muted,
+                          size: 20,
+                          semanticLabel: running ? 'Pause' : 'Resume',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              if (!started && !finished)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 28),
+                  child: FilledButton(
+                    onPressed: toggle,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _ink,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(180, 56),
+                      shape: const StadiumBorder(),
+                    ),
+                    child: const Text('Begin'),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Small see-through tile that stays out of the way of the words.
+  Widget _tile({required Widget child, VoidCallback? onTap}) {
+    return Material(
+      color: Colors.white.withValues(alpha: 0.6),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: SizedBox(width: 64, height: 48, child: Center(child: child)),
+      ),
+    );
+  }
+
+  Widget _centred(String id, Widget child) {
+    return Center(
+      key: ValueKey(id),
+      child: SingleChildScrollView(child: child),
+    );
+  }
+
+  Widget _intro() {
+    final goal = widget.plan['goal']?.toString().trim() ?? '';
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _Words(widget.name, size: 40),
+        if (goal.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          _Words(goal, size: 19, color: _muted, delay: 700),
+        ],
+      ],
+    );
+  }
+
+  Widget _done() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 900),
+          curve: Curves.elasticOut,
+          builder: (_, v, child) => Transform.scale(scale: v, child: child),
+          child: const Icon(
+            Icons.check_circle_rounded,
+            size: 96,
+            color: _green,
+          ),
+        ),
+        const SizedBox(height: 24),
+        _Words('Day ${widget.day} is yours.', delay: 300),
+        const SizedBox(height: 32),
+        FilledButton(
+          onPressed: () =>
+              Navigator.pop(context, widget.encouragement ? null : true),
+          style: FilledButton.styleFrom(
+            backgroundColor: _ink,
+            foregroundColor: Colors.white,
+            minimumSize: const Size(200, 56),
+          ),
+          child: Text(widget.encouragement ? 'Done' : 'Continue to reward'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Text that appears word by word.
+class _Words extends StatelessWidget {
+  const _Words(
+    this.text, {
+    super.key,
+    this.size = 30,
+    this.color = _ink,
+    this.delay = 0,
+  });
+  final String text;
+  final double size;
+  final Color color;
+  final int delay;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = text.split(' ');
+    final ms = delay + 900 + words.length * 180;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: ms),
+      builder: (_, t, _) => Text.rich(
+        TextSpan(
+          children: [
+            for (var i = 0; i < words.length; i++)
+              TextSpan(
+                text: '${words[i]} ',
+                style: TextStyle(
+                  color: color.withValues(
+                    alpha: ((t * ms - delay - i * 180) / 900).clamp(0.0, 1.0),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        textAlign: TextAlign.center,
+        style: TextStyle(fontFamily: 'serif', fontSize: size, height: 1.45),
+      ),
+    );
+  }
+}
+
+/// Moves its child straight up while it is on screen. Pauses with the timer.
+class _Rise extends StatefulWidget {
+  const _Rise({
+    super.key,
+    required this.running,
+    required this.duration,
+    required this.child,
+  });
+  final bool running;
+  final Duration duration;
+  final Widget child;
+
+  static const distance = 100.0;
+
+  @override
+  State<_Rise> createState() => _RiseState();
+}
+
+class _RiseState extends State<_Rise> with SingleTickerProviderStateMixin {
+  late final AnimationController move = AnimationController(
+    vsync: this,
+    duration: widget.duration,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.running) move.forward();
+  }
+
+  @override
+  void didUpdateWidget(_Rise old) {
+    super.didUpdateWidget(old);
+    if (widget.running == old.running) return;
+    widget.running ? move.forward() : move.stop();
+  }
+
+  @override
+  void dispose() {
+    move.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: move,
+      child: widget.child,
+      builder: (_, child) => Transform.translate(
+        offset: Offset(0, -_Rise.distance * move.value),
+        child: child,
       ),
     );
   }
