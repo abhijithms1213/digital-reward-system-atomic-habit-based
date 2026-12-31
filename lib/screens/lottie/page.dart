@@ -26,6 +26,44 @@ class LottiePage extends GetView<LottieController> {
         child: Stack(
           children: [
             Positioned.fill(
+              top: 56,
+              bottom: 124,
+              child: Center(
+                child: Obx(() {
+                  if (c.loading.value) {
+                    return Lottie.asset(
+                      AppAssets.sandyLoadingLottie,
+                      controller: c.loader,
+                      width: 200,
+                    );
+                  }
+                  final category = c.selected.value;
+                  if (category.isMini) {
+                    return WidgetMiniTasks(lottieFile: category.lottieResource);
+                  }
+                  final size = switch (category.modeName) {
+                    'default' => 200.0,
+                    'night' => 350.0,
+                    'reading' => 330.0,
+                    _ => 250.0,
+                  };
+                  return Lottie.asset(
+                    category.lottieResource,
+                    key: ValueKey(category),
+                    controller: c.habit,
+                    width: size,
+                    height: size,
+                    onLoaded: (composition) {
+                      if (category == c.selected.value &&
+                          category.modeName == 'default') {
+                        c.habit.duration = composition.duration;
+                      }
+                    },
+                  );
+                }),
+              ),
+            ),
+            Positioned.fill(
               child: Obx(() {
                 if (!c.encouragementsVisible.value) {
                   return const SizedBox.shrink();
@@ -81,44 +119,6 @@ class LottiePage extends GetView<LottieController> {
                   ),
                 );
               }),
-            ),
-            Positioned.fill(
-              top: 56,
-              bottom: 124,
-              child: Center(
-                child: Obx(() {
-                  if (c.loading.value) {
-                    return Lottie.asset(
-                      AppAssets.sandyLoadingLottie,
-                      controller: c.loader,
-                      width: 200,
-                    );
-                  }
-                  final category = c.selected.value;
-                  if (category.isMini) {
-                    return WidgetMiniTasks(lottieFile: category.lottieResource);
-                  }
-                  final size = switch (category.modeName) {
-                    'default' => 200.0,
-                    'night' => 350.0,
-                    'reading' => 330.0,
-                    _ => 250.0,
-                  };
-                  return Lottie.asset(
-                    category.lottieResource,
-                    key: ValueKey(category),
-                    controller: c.habit,
-                    width: size,
-                    height: size,
-                    onLoaded: (composition) {
-                      if (category == c.selected.value &&
-                          category.modeName == 'default') {
-                        c.habit.duration = composition.duration;
-                      }
-                    },
-                  );
-                }),
-              ),
             ),
             Positioned(
               bottom: -220,
@@ -376,6 +376,63 @@ class LottiePage extends GetView<LottieController> {
                         ),
                       ],
                     ),
+                  ),
+                );
+              }),
+            ),
+            Positioned.fill(
+              child: Obx(() {
+                if (!c.encouragementsVisible.value) {
+                  return const SizedBox.shrink();
+                }
+                return Container(
+                  color: Colors.white,
+                  padding: const EdgeInsets.fromLTRB(28, 110, 28, 40),
+                  child: Column(
+                    children: [
+                      const Icon(
+                        Icons.favorite_rounded,
+                        color: Color(0xff00b96b),
+                        size: 54,
+                      ),
+                      const SizedBox(height: 20),
+                      const Text(
+                        'Keep going',
+                        style: TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      Expanded(
+                        child: ListView(
+                          children: [
+                            for (final word in c.challengeEncouragements.take(
+                              3,
+                            ))
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 10,
+                                ),
+                                child: Text(
+                                  word,
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context).textTheme.titleLarge,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 54,
+                        child: FilledButton(
+                          onPressed: () =>
+                              c.encouragementsVisible.value = false,
+                          child: const Text('Done'),
+                        ),
+                      ),
+                    ],
                   ),
                 );
               }),
