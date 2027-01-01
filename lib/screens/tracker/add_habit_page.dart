@@ -91,6 +91,13 @@ class _AddHabitPageState extends State<AddHabitPage> {
   bool saving = false;
   String? error;
 
+  bool get messageStepReady =>
+      step != 7 && step != 9 ||
+      (step == 7 ? affirmations : encouragements)
+              .where((text) => text.trim().isNotEmpty)
+              .length >=
+          2;
+
   @override
   void dispose() {
     name.dispose();
@@ -223,6 +230,9 @@ class _AddHabitPageState extends State<AddHabitPage> {
   Future<void> next() async {
     if (saving) return;
     String? message;
+    if ((step == 7 || step == 9) && !messageStepReady) {
+      message = 'Add at least two entries to continue.';
+    }
     if (step == 1) message = validateName();
     if (step == 2 && repeat != 'daily') {
       final number = int.tryParse(target.text);
@@ -496,7 +506,7 @@ class _AddHabitPageState extends State<AddHabitPage> {
                       child: SizedBox(
                         height: 56,
                         child: FilledButton(
-                          onPressed: saving ? null : next,
+                          onPressed: saving || !messageStepReady ? null : next,
                           style: FilledButton.styleFrom(
                             backgroundColor: green,
                             padding: const EdgeInsets.symmetric(horizontal: 8),
