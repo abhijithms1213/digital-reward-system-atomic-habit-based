@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 class ZenMode extends StatefulWidget {
-  const ZenMode({super.key});
+  const ZenMode({super.key, this.packages = const []});
+  final List<String> packages;
   static const _channel = MethodChannel('habit/zen');
   static bool get supported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -29,6 +30,35 @@ class ZenMode extends StatefulWidget {
       await _channel.invokeMethod<void>('packages', packages);
     } on MissingPluginException {
       return;
+    }
+  }
+
+  static Future<void> disable() async {
+    _enabled.value = false;
+    if (!supported) return;
+    try {
+      await _channel.invokeMethod<void>('disable');
+    } on MissingPluginException {
+      return;
+    }
+  }
+
+  static Future<List<Map<String, String>>> installedApps() async {
+    if (!supported) return const [];
+    try {
+      final result = await _channel.invokeMethod<List<dynamic>>(
+        'installedApps',
+      );
+      return [
+        for (final item in result ?? const [])
+          if (item is Map)
+            {'label': '${item['label']}', 'package': '${item['package']}'},
+      ];
+    } on PlatformException catch (error) {
+      debugPrint('Could not load installed apps: $error');
+      return const [];
+    } on MissingPluginException {
+      return const [];
     }
   }
 
@@ -71,6 +101,14 @@ class _ZenModeState extends State<ZenMode> {
 
   Future<void> change(bool enabled) async {
     if (!enabled) return refresh('disable');
+    if (widget.packages.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Add apps in this habit’s Zen settings first.'),
+        ),
+      );
+      return;
+    }
     final consent = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
