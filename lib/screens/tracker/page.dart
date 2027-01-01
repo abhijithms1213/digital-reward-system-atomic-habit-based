@@ -13,6 +13,7 @@ import 'add_habit_page.dart';
 import 'habit_style.dart';
 import 'drafts_page.dart';
 import 'review.dart';
+import '../settings/page.dart';
 import 'challenge_page.dart';
 import 'rush_mode.dart';
 import 'zen_mode.dart';
@@ -654,107 +655,193 @@ class _TrackerPageState extends State<TrackerPage> {
     if (confirmed == true && mounted) await save(() => store.delete(id));
   }
 
-  void showAbout() {
-    Get.toNamed('/settings');
+  Widget _bottomDock() {
+    const green = Color(0xff00b96b);
+    const ink = Color(0xff082b20);
+    const labels = ['Habits', 'Benefits', 'Settings'];
+    const icons = [
+      Icons.check_circle_rounded,
+      Icons.view_agenda_rounded,
+      Icons.settings_rounded,
+    ];
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+      child: Row(
+        children: [
+          Expanded(
+            child: Center(
+              heightFactor: 1,
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 224),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(40),
+                  border: Border.all(
+                    color: green.withValues(alpha: .5),
+                    width: 1.5,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: green.withValues(alpha: .16),
+                      blurRadius: 18,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    for (var i = 0; i < labels.length; i++)
+                      Expanded(
+                        flex: i == navIndex ? 2 : 1,
+                        child: Semantics(
+                          selected: i == navIndex,
+                          button: true,
+                          child: Tooltip(
+                            message: labels[i],
+                            excludeFromSemantics: i == navIndex,
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 180),
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: i == navIndex
+                                    ? green
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(30),
+                                boxShadow: [
+                                  if (i == navIndex)
+                                    BoxShadow(
+                                      color: green.withValues(alpha: .3),
+                                      blurRadius: 10,
+                                    ),
+                                ],
+                              ),
+                              child: Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  customBorder: const StadiumBorder(),
+                                  onTap: () => setState(() => navIndex = i),
+                                  child: Center(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            icons[i],
+                                            size: 21,
+                                            color: i == navIndex
+                                                ? ink
+                                                : Colors.blueGrey.shade600,
+                                          ),
+                                          if (i == navIndex) ...[
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              labels[i],
+                                              style: const TextStyle(
+                                                color: ink,
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          SizedBox.square(
+            dimension: 54,
+            child: navIndex != 0
+                ? null
+                : FutureBuilder<HabitStore>(
+                    future: database,
+                    builder: (_, snapshot) => snapshot.hasData
+                        ? FloatingActionButton(
+                            tooltip: 'Add habit',
+                            backgroundColor: green,
+                            foregroundColor: ink,
+                            elevation: 2,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            onPressed: () => edit(snapshot.requireData),
+                            child: const Icon(Icons.add_rounded, size: 28),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        title: Text(
-          widget.mode == null ? 'My habits' : 'Habit tracker',
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        ),
-        surfaceTintColor: Colors.transparent,
-        actions: widget.mode == null
-            ? [
-                const Text('Rush mode', style: TextStyle(fontSize: 12)),
-                ValueListenableBuilder<bool>(
-                  valueListenable: RushMode.enabled,
-                  builder: (_, value, __) => Switch(
-                    value: value,
-                    onChanged: (enabled) => RushMode.enabled.value = enabled,
-                  ),
-                ),
-                const SizedBox(width: 8),
-              ]
-            : null,
-      ),
-      floatingActionButton: widget.mode == null && navIndex == 0
-          ? FutureBuilder<HabitStore>(
-              future: database,
-              builder: (context, snapshot) {
-                if (!snapshot.hasData) return const SizedBox.shrink();
-                return FloatingActionButton(
-                  tooltip: 'Add habit',
-                  backgroundColor: const Color(0xff00b96b),
-                  foregroundColor: Colors.white,
-                  onPressed: () => edit(snapshot.requireData),
-                  child: const Icon(Icons.add, size: 30),
-                );
-              },
+      appBar: navIndex == 0
+          ? AppBar(
+              backgroundColor: Colors.white,
+              title: Text(
+                widget.mode == null ? 'My habits' : 'Habit tracker',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              surfaceTintColor: Colors.transparent,
+              actions: widget.mode == null
+                  ? [
+                      const Text('QuickMode', style: TextStyle(fontSize: 12)),
+                      ValueListenableBuilder<bool>(
+                        valueListenable: RushMode.enabled,
+                        builder: (_, value, __) => Switch(
+                          value: value,
+                          onChanged: (enabled) =>
+                              RushMode.enabled.value = enabled,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ]
+                  : null,
             )
           : null,
-      bottomNavigationBar: widget.mode == null
-          ? NavigationBar(
-              selectedIndex: navIndex,
-              backgroundColor: const Color(0xfff8fbf9),
-              indicatorColor: const Color(0xffb9f2d4),
-              onDestinationSelected: (index) =>
-                  setState(() => navIndex = index),
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.check_circle_outline),
-                  selectedIcon: Icon(Icons.check_circle),
-                  label: 'Habits',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.auto_awesome_outlined),
-                  selectedIcon: Icon(Icons.auto_awesome),
-                  label: 'Benefits',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.settings_outlined),
-                  selectedIcon: Icon(Icons.settings),
-                  label: 'Settings',
-                ),
-              ],
-            )
-          : null,
-      body: SafeArea(
-        child: FutureBuilder<HabitStore>(
-          future: database,
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return Center(
-                child: TextButton(
-                  onPressed: () => setState(() => database = HabitStore.open()),
-                  child: const Text('Could not open habits. Retry'),
-                ),
-              );
-            }
-            if (!snapshot.hasData) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            if (navIndex == 1) {
-              return const Center(child: Text('Benefits'));
-            }
-            if (navIndex == 2) {
-              return Center(
-                child: FilledButton.icon(
-                  onPressed: () => Get.toNamed('/settings'),
-                  icon: Icon(Icons.settings_outlined),
-                  label: Text('Open settings'),
-                ),
-              );
-            }
-            return tracker(snapshot.requireData);
-          },
-        ),
-      ),
+      bottomNavigationBar: widget.mode == null ? _bottomDock() : null,
+      body: navIndex == 2
+          ? const SettingsPage()
+          : SafeArea(
+              child: FutureBuilder<HabitStore>(
+                future: database,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return Center(
+                      child: TextButton(
+                        onPressed: () =>
+                            setState(() => database = HabitStore.open()),
+                        child: const Text('Could not open habits. Retry'),
+                      ),
+                    );
+                  }
+                  if (!snapshot.hasData) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  if (navIndex == 1) {
+                    return const Center(child: Text('Benefits'));
+                  }
+                  return tracker(snapshot.requireData);
+                },
+              ),
+            ),
     );
   }
 
