@@ -31,6 +31,7 @@ class ChallengePage extends StatefulWidget {
     this.initialElapsed = 0,
     this.initialPracticeStarted = false,
     this.onProgress,
+    this.musicPath,
   });
   final String name;
   final Map plan;
@@ -42,6 +43,7 @@ class ChallengePage extends StatefulWidget {
   final int initialElapsed;
   final bool initialPracticeStarted;
   final void Function(int elapsed, bool practiceStarted)? onProgress;
+  final String? musicPath;
 
   @override
   State<ChallengePage> createState() => _ChallengePageState();
@@ -90,11 +92,16 @@ class _ChallengePageState extends State<ChallengePage>
 
   Future<void> _startMusic() async {
     try {
-      await music.setAsset(
-        widget.encouragement
-            ? 'assets/audio/Encourage Yourself.mp3'
-            : 'assets/audio/Positives_Habitio.mp3',
-      );
+      final customPath = widget.musicPath?.trim();
+      if (customPath != null && customPath.isNotEmpty) {
+        await music.setFilePath(customPath);
+      } else {
+        await music.setAsset(
+          widget.encouragement
+              ? 'assets/audio/Encourage Yourself.mp3'
+              : 'assets/audio/Positives_Habitio.mp3',
+        );
+      }
       await music.setLoopMode(LoopMode.one);
       await music.setVolume(muted ? 0 : 1);
       await music.play();

@@ -3,6 +3,9 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:path_provider/path_provider.dart';
+import 'dart:io';
 import '../lottie/controller.dart';
 import '../lottie/model/habit_models.dart';
 import 'store.dart';
@@ -257,17 +260,134 @@ class _TrackerPageState extends State<TrackerPage> {
     if (mounted) setState(() {});
   }
 
-  Future<void> musicSettings(HabitStore store, int id) async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['mp3', 'wav'],
-      withData: false,
+  Future<void> additionalSettings(HabitStore store, int id) async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (ZenMode.supported)
+              ListTile(
+                leading: const Icon(Icons.spa_outlined),
+                title: const Text('Zen mode'),
+                onTap: () => Navigator.pop(sheet, 'zen'),
+              ),
+            ListTile(
+              leading: const Icon(Icons.music_note),
+              title: const Text('Add music'),
+              subtitle: Text(store.box.get(id)?['musicName'] ?? 'MP3 or WAV'),
+              onTap: () => Navigator.pop(sheet, 'music'),
+            ),
+          ],
+        ),
+      ),
     );
-    if (result == null || result.files.single.path == null) return;
-    final row = store.box.get(id);
-    if (row == null) return;
-    await store.box.put(id, {...row, 'musicPath': result.files.single.path});
-    if (mounted) setState(() {});
+    if (!mounted || choice == null) return;
+    if (choice == 'zen') {
+      await zenSettings(store, id);
+      return;
+    }
+    try {
+      final result = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['mp3', 'wav'],
+      );
+      if (!mounted || result.isEmpty) return;
+      final file = result.single;
+      final ext = file.extension?.toLowerCase();
+      if (file.path == null || !['mp3', 'wav'].contains(ext)) {
+        throw const FormatException();
+      }
+      final player = AudioPlayer();
+      try {
+        final loaded = player.setFilePath(file.path!);
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialog) => FutureBuilder<Duration?>(
+            future: loaded,
+            builder: (_, state) {
+              final ready =
+                  state.connectionState == ConnectionState.done &&
+                  !state.hasError;
+              return AlertDialog(
+                title: const Text('Preview music'),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(file.name, textAlign: TextAlign.center),
+                    const SizedBox(height: 16),
+                    if (state.hasError)
+                      const Text('Cannot open this audio file.')
+                    else if (!ready)
+                      const CircularProgressIndicator()
+                    else
+                      StreamBuilder<PlayerState>(
+                        stream: player.playerStateStream,
+                        builder: (_, snapshot) {
+                          final ended =
+                              snapshot.data?.processingState ==
+                              ProcessingState.completed;
+                          final playing = !ended && player.playing;
+                          return IconButton.filled(
+                            tooltip: playing ? 'Pause' : 'Play',
+                            icon: Icon(
+                              playing ? Icons.pause : Icons.play_arrow,
+                            ),
+                            onPressed: () async {
+                              if (playing) return player.pause();
+                              if (ended) await player.seek(Duration.zero);
+                              if (dialog.mounted) await player.play();
+                            },
+                          );
+                        },
+                      ),
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialog),
+                    child: const Text('Cancel'),
+                  ),
+                  FilledButton(
+                    onPressed: ready ? () => Navigator.pop(dialog, true) : null,
+                    child: const Text('Confirm'),
+                  ),
+                ],
+              );
+            },
+          ),
+        );
+        if (confirmed != true) return;
+      } finally {
+        await player.dispose();
+      }
+      final dir = await getApplicationSupportDirectory();
+      final copy = await File(file.path!).copy(
+        '${dir.path}/habit-$id-${DateTime.now().microsecondsSinceEpoch}.$ext',
+      );
+      final row = store.box.get(id);
+      if (row == null) return;
+      await store.box.put(id, {
+        ...row,
+        'musicPath': copy.path,
+        'musicName': file.name,
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Music saved for ${row['name']}')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not add music. Try another MP3 or WAV file.'),
+          ),
+        );
+      }
+    }
   }
 
   Future<void> remove(HabitStore store, int id, String name) async {
@@ -411,6 +531,7 @@ class _TrackerPageState extends State<TrackerPage> {
               onDeadline: (end) => save(() => saveTask(end)),
               initialElapsed: (savedState?['elapsed'] as num?)?.toInt() ?? 0,
               initialPracticeStarted: savedState?['practiceStarted'] == true,
+              musicPath: row['musicPath'] as String?,
               onProgress: (elapsed, practiceStarted) =>
                   saveProgress(elapsed, practiceStarted),
             ),
@@ -720,22 +841,20 @@ class _TrackerPageState extends State<TrackerPage> {
                                 child: PopupMenuButton<String>(
                                   padding: EdgeInsets.zero,
                                   onSelected: (action) {
-                                    if (action == 'Edit')
+                                    if (action == 'Edit') {
                                       edit(store, id);
-                                    else if (action == 'Zen')
-                                      zenSettings(store, id);
-                                    else if (action == 'Music')
-                                      musicSettings(store, id);
-                                    else
+                                    } else if (action ==
+                                        'Additional settings') {
+                                      additionalSettings(store, id);
+                                    } else if (action == 'Delete') {
                                       remove(store, id, name);
+                                    }
                                   },
                                   itemBuilder: (_) => [
                                     for (final action in [
                                       'Edit',
-                                      if (row['challenge'] is Map) 'Music',
-                                      if (row['challenge'] is Map &&
-                                          ZenMode.supported)
-                                        'Zen',
+                                      if (row['challenge'] is Map)
+                                        'Additional settings',
                                       if (row['mode'] == null ||
                                           row['custom'] == true)
                                         'Delete',
