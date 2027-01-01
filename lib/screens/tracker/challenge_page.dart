@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:just_audio/just_audio.dart';
 import 'rush_mode.dart';
 import 'zen_mode.dart';
 import 'task_notifications.dart';
@@ -49,6 +50,8 @@ class ChallengePage extends StatefulWidget {
 class _ChallengePageState extends State<ChallengePage>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final notifications = TaskNotifications();
+  final music = AudioPlayer();
+  bool muted = false;
   DateTime? deadline;
 
   @override
@@ -58,6 +61,7 @@ class _ChallengePageState extends State<ChallengePage>
     if (widget.zenPackages.isEmpty) ZenMode.disable();
     elapsed = widget.initialElapsed.clamp(0, total);
     practiceStarted = widget.initialPracticeStarted;
+    unawaited(_startMusic());
     debugPrint(
       '[Challenge] ${widget.name}: '
       'mode=${RushMode.enabled.value ? 'rush' : 'normal'}, '
@@ -82,6 +86,20 @@ class _ChallengePageState extends State<ChallengePage>
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && !(timer?.isActive ?? false)) start();
       });
+    }
+  }
+
+  Future<void> _startMusic() async {
+    try {
+      await music.setAsset(
+        widget.encouragement
+            ? 'assets/audio/Encourage Yourself.mp3'
+            : 'assets/audio/Positives_Habitio.mp3',
+      );
+      await music.setLoopMode(LoopMode.one);
+      await music.play();
+    } catch (error) {
+      debugPrint('[Challenge] background music unavailable: $error');
     }
   }
 
@@ -204,6 +222,7 @@ class _ChallengePageState extends State<ChallengePage>
       widget.onProgress?.call(elapsed, practiceStarted);
       if (!widget.encouragement && !practiceStarted && elapsed >= phraseTime) {
         elapsed = phraseTime;
+        music.stop();
         widget.onProgress?.call(elapsed, false);
         t.cancel();
         return;
@@ -258,6 +277,7 @@ class _ChallengePageState extends State<ChallengePage>
     );
     if (confirmed != true || !mounted) return;
     timer?.cancel();
+    music.dispose();
     deadline = null;
     practiceStarted = false;
     notifications.clear();
@@ -414,6 +434,20 @@ class _ChallengePageState extends State<ChallengePage>
                             color: _muted,
                             size: 20,
                             semanticLabel: 'Restart timer',
+                          ),
+                        ),
+                        _tile(
+                          onTap: () {
+                            setState(() => muted = !muted);
+                            music.setVolume(muted ? 0 : 1);
+                          },
+                          child: Icon(
+                            muted
+                                ? Icons.volume_off_rounded
+                                : Icons.volume_up_rounded,
+                            color: _muted,
+                            size: 20,
+                            semanticLabel: muted ? 'Unmute' : 'Mute',
                           ),
                         ),
                       ],
