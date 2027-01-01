@@ -455,7 +455,8 @@ class _ChallengePageState extends State<ChallengePage>
                             semanticLabel: 'Restart timer',
                           ),
                         ),
-                        if (widget.encouragement)
+                        if (widget.encouragement ||
+                            (!practiceStarted && elapsed < phraseTime))
                           _tile(
                             onTap: () {
                               setState(() => muted = !muted);
