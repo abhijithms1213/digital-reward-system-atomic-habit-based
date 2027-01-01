@@ -51,7 +51,6 @@ class _ChallengePageState extends State<ChallengePage>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final notifications = TaskNotifications();
   final music = AudioPlayer();
-  bool muted = false;
   DateTime? deadline;
 
   @override
@@ -96,7 +95,7 @@ class _ChallengePageState extends State<ChallengePage>
             : 'assets/audio/Positives_Habitio.mp3',
       );
       await music.setLoopMode(LoopMode.one);
-      await music.setVolume(muted ? 0 : 1);
+      await music.setVolume(1);
       await music.play();
     } catch (error) {
       debugPrint('[Challenge] background music unavailable: $error');
@@ -224,7 +223,7 @@ class _ChallengePageState extends State<ChallengePage>
       setState(() => elapsed = offset + t.tick);
       final musicRemaining =
           (widget.encouragement ? total : phraseTime) - elapsed;
-      if (!muted && musicRemaining <= 5 && musicRemaining > 0) {
+      if (musicRemaining <= 5 && musicRemaining > 0) {
         music.setVolume(musicRemaining / 5);
       }
       widget.onProgress?.call(elapsed, practiceStarted);
@@ -446,20 +445,6 @@ class _ChallengePageState extends State<ChallengePage>
                             color: _muted,
                             size: 20,
                             semanticLabel: 'Restart timer',
-                          ),
-                        ),
-                        _tile(
-                          onTap: () {
-                            setState(() => muted = !muted);
-                            music.setVolume(muted ? 0 : 1);
-                          },
-                          child: Icon(
-                            muted
-                                ? Icons.volume_off_rounded
-                                : Icons.volume_up_rounded,
-                            color: _muted,
-                            size: 20,
-                            semanticLabel: muted ? 'Unmute' : 'Mute',
                           ),
                         ),
                       ],
