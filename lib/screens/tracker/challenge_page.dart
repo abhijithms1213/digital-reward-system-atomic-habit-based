@@ -55,6 +55,7 @@ class _ChallengePageState extends State<ChallengePage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (widget.zenPackages.isEmpty) ZenMode.disable();
     elapsed = widget.initialElapsed.clamp(0, total);
     practiceStarted = widget.initialPracticeStarted;
     final end = widget.restoredEnd;
@@ -408,7 +409,8 @@ class _ChallengePageState extends State<ChallengePage>
                       ],
                     ),
                   ),
-                if (waitingForTask && ZenMode.supported) const ZenMode(),
+                if (waitingForTask && ZenMode.supported)
+                  ZenMode(packages: widget.zenPackages),
                 if (waitingForTask)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 28),
