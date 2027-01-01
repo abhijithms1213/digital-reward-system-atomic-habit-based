@@ -205,7 +205,9 @@ class _ChallengePageState extends State<ChallengePage>
   }
 
   void start() {
-    unawaited(_startMusic());
+    if (widget.encouragement || (!practiceStarted && elapsed < phraseTime)) {
+      unawaited(_startMusic());
+    }
     if (!widget.encouragement && elapsed >= phraseTime) {
       if (!practiceStarted) notifications.prepare();
       practiceStarted = true;
