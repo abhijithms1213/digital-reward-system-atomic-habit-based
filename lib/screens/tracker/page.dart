@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../lottie/controller.dart';
@@ -125,45 +126,96 @@ class _TrackerPageState extends State<TrackerPage> {
     final selected = <String>{
       ...List<String>.from(row?['zenApps'] as List? ?? const []),
     };
-    final apps = await ZenMode.installedApps();
+    final appsFuture = ZenMode.installedApps();
+    final icons = <String, Future<Uint8List?>>{};
     if (!mounted) return;
     await showDialog<void>(
       context: context,
       builder: (dialog) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           title: const Text('Zen mode apps'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final app in apps)
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(app['label']!),
-                  subtitle: Text(app['package']!),
-                  secondary: const Icon(Icons.apps_rounded),
-                  value: selected.contains(app['package']),
-                  onChanged: (value) => setDialogState(() {
-                    value == true
-                        ? selected.add(app['package']!)
-                        : selected.remove(app['package']!);
-                  }),
+          content: FutureBuilder<List<Map<String, String>>>(
+            future: appsFuture,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const SizedBox(
+                  width: 120,
+                  height: 120,
+                  child: Center(child: CircularProgressIndicator()),
+                );
+              }
+              final apps = snapshot.data ?? const <Map<String, String>>[];
+              if (apps.isEmpty) {
+                return const Text(
+                  'Could not load apps. Close this dialog and reopen Zen settings to try again.',
+                );
+              }
+              return SizedBox(
+                width: 420,
+                height: MediaQuery.sizeOf(context).height * .55,
+                child: ListView.builder(
+                  itemCount: apps.length,
+                  itemBuilder: (_, index) {
+                    final app = apps[index];
+                    return CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(app['label']!),
+                      subtitle: Text(
+                        app['package']!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      secondary: SizedBox.square(
+                        dimension: 36,
+                        child: FutureBuilder<Uint8List?>(
+                          future: icons.putIfAbsent(
+                            app['package']!,
+                            () => ZenMode.icon(app['package']!),
+                          ),
+                          builder: (_, snapshot) {
+                            const fallback = Icon(Icons.apps_rounded);
+                            final bytes = snapshot.data;
+                            if (bytes == null) return fallback;
+                            return Image.memory(
+                              bytes,
+                              errorBuilder: (_, _, _) => fallback,
+                            );
+                          },
+                        ),
+                      ),
+                      value: selected.contains(app['package']),
+                      onChanged: (value) => setDialogState(() {
+                        value == true
+                            ? selected.add(app['package']!)
+                            : selected.remove(app['package']!);
+                      }),
+                    );
+                  },
                 ),
-            ],
+              );
+            },
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialog),
               child: const Text('Cancel'),
             ),
-            FilledButton(
-              onPressed: () async {
-                await store.box.put(id, {
-                  ...row!,
-                  'zenApps': selected.toList(),
-                });
-                if (mounted) Navigator.pop(dialog);
-              },
-              child: const Text('Save'),
+            FutureBuilder<List<Map<String, String>>>(
+              future: appsFuture,
+              builder: (_, snapshot) => FilledButton(
+                onPressed:
+                    snapshot.connectionState == ConnectionState.done &&
+                        (snapshot.data?.isNotEmpty ?? false)
+                    ? () async {
+                        await store.box.put(id, {
+                          ...row!,
+                          'zenApps': selected.toList(),
+                        });
+                        if (dialog.mounted) Navigator.pop(dialog);
+                      }
+                    : null,
+                child: const Text('Save'),
+              ),
             ),
           ],
         ),

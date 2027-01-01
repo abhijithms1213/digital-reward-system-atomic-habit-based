@@ -6,6 +6,9 @@ class ZenMode extends StatefulWidget {
   const ZenMode({super.key, this.packages = const []});
   final List<String> packages;
   static const _channel = MethodChannel('habit/zen');
+  static const _icons = MethodChannel('habit/zen/icons');
+  static Future<Uint8List?> icon(String package) =>
+      _icons.invokeMethod<Uint8List>('icon', package);
   static bool get supported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
   static final _enabled = ValueNotifier(false);
