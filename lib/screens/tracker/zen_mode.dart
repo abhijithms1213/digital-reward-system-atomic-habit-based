@@ -23,6 +23,15 @@ class ZenMode extends StatefulWidget {
     }
   }
 
+  static Future<void> configure(List<String> packages) async {
+    if (!supported) return;
+    try {
+      await _channel.invokeMethod<void>('packages', packages);
+    } on MissingPluginException {
+      return;
+    }
+  }
+
   @override
   State<ZenMode> createState() => _ZenModeState();
 }

@@ -6,7 +6,6 @@ import '../lottie/model/habit_models.dart';
 import 'store.dart';
 import 'add_habit_page.dart';
 import 'habit_style.dart';
-import 'reminders.dart';
 import 'drafts_page.dart';
 import 'challenge_page.dart';
 import 'rush_mode.dart';
@@ -96,10 +95,15 @@ class _TrackerPageState extends State<TrackerPage> {
     }
   }
 
-  Future<void> openCreation(HabitStore store, {int? draftId}) async {
+  Future<void> openCreation(
+    HabitStore store, {
+    int? draftId,
+    int? editId,
+  }) async {
     await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => AddHabitPage(store: store, draftId: draftId),
+        builder: (_) =>
+            AddHabitPage(store: store, draftId: draftId, editId: editId),
       ),
     );
     if (mounted) setState(() {});
@@ -113,76 +117,59 @@ class _TrackerPageState extends State<TrackerPage> {
       await openCreation(store);
       return;
     }
-    final key = GlobalKey<FormState>();
-    final row = store.box.get(id);
-    var name = row?['name'] as String? ?? '';
-    final result = await showDialog<String>(
-      context: context,
-      builder: (dialog) {
-        void submit() {
-          if (key.currentState!.validate()) Navigator.pop(dialog, name.trim());
-        }
+    await openCreation(store, editId: id);
+  }
 
-        return AlertDialog(
-          title: const Text('Rename habit'),
-          content: Form(
-            key: key,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  initialValue: name,
-                  autofocus: true,
-                  maxLength: 60,
-                  decoration: const InputDecoration(
-                    labelText: 'Habit name',
-                    hintText: 'Read for 10 minutes',
-                  ),
-                  onChanged: (value) => name = value,
-                  onFieldSubmitted: (_) => submit(),
-                  validator: (value) {
-                    final text = value!.trim().toLowerCase();
-                    if (text.isEmpty) return 'Enter a habit name';
-                    for (final other in store.habitIds) {
-                      if (other != id &&
-                          store.box
-                                  .get(other)!['name']
-                                  .toString()
-                                  .toLowerCase() ==
-                              text) {
-                        return 'This habit already exists';
-                      }
-                    }
-                    return null;
-                  },
+  Future<void> zenSettings(HabitStore store, int id) async {
+    final row = store.box.get(id);
+    final selected = <String>{
+      ...List<String>.from(row?['zenApps'] as List? ?? const []),
+    };
+    const apps = {
+      'Instagram': 'com.instagram.android',
+      'Facebook': 'com.facebook.katana',
+    };
+    await showDialog<void>(
+      context: context,
+      builder: (dialog) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Zen mode apps'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final entry in apps.entries)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(entry.key),
+                  value: selected.contains(entry.value),
+                  onChanged: (value) => setDialogState(() {
+                    value == true
+                        ? selected.add(entry.value)
+                        : selected.remove(entry.value);
+                  }),
                 ),
-              ],
-            ),
+            ],
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialog),
               child: const Text('Cancel'),
             ),
-            FilledButton(onPressed: submit, child: const Text('Save')),
+            FilledButton(
+              onPressed: () async {
+                await store.box.put(id, {
+                  ...row!,
+                  'zenApps': selected.toList(),
+                });
+                if (mounted) Navigator.pop(dialog);
+              },
+              child: const Text('Save'),
+            ),
           ],
-        );
-      },
+        ),
+      ),
     );
-    if (result == null || !mounted) return;
-    await save(() async {
-      if (row!['reminderMinutes'] is int) {
-        await HabitReminders.instance.schedule(
-          id,
-          result,
-          row['reminderMinutes'] as int,
-        );
-      }
-      await store.box.put(id, {...row, 'name': result});
-      if (Get.isRegistered<LottieController>()) {
-        await Get.find<LottieController>().reloadCustomCategories();
-      }
-    });
+    if (mounted) setState(() {});
   }
 
   Future<void> remove(HabitStore store, int id, String name) async {
@@ -293,6 +280,9 @@ class _TrackerPageState extends State<TrackerPage> {
               name: row['name'],
               plan: plan,
               day: count + 1,
+              zenPackages: List<String>.from(
+                row['zenApps'] as List? ?? const [],
+              ),
               restoredEnd: row['taskEnd'] is int
                   ? DateTime.fromMillisecondsSinceEpoch(row['taskEnd'])
                   : null,
@@ -382,7 +372,6 @@ class _TrackerPageState extends State<TrackerPage> {
                 '$completed of ${ids.length} today',
                 style: const TextStyle(color: Colors.black54),
               ),
-              if (ZenMode.supported) const ZenMode(),
               const Chip(
                 avatar: Icon(Icons.grid_view_rounded, size: 16),
                 label: Text('All habits'),
@@ -548,9 +537,9 @@ class _TrackerPageState extends State<TrackerPage> {
                                     child: const Column(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Icon(Icons.check_rounded, size: 24),
+                                        Icon(Icons.arrow_right_alt, size: 24),
                                         Text(
-                                          'Done',
+                                          'Goto',
                                           style: TextStyle(fontSize: 10),
                                         ),
                                       ],
@@ -562,12 +551,20 @@ class _TrackerPageState extends State<TrackerPage> {
                                 width: 28,
                                 child: PopupMenuButton<String>(
                                   padding: EdgeInsets.zero,
-                                  onSelected: (action) => action == 'Edit'
-                                      ? edit(store, id)
-                                      : remove(store, id, name),
+                                  onSelected: (action) {
+                                    if (action == 'Edit')
+                                      edit(store, id);
+                                    else if (action == 'Zen')
+                                      zenSettings(store, id);
+                                    else
+                                      remove(store, id, name);
+                                  },
                                   itemBuilder: (_) => [
                                     for (final action in [
                                       'Edit',
+                                      if (row['challenge'] is Map &&
+                                          ZenMode.supported)
+                                        'Zen',
                                       if (row['mode'] == null ||
                                           row['custom'] == true)
                                         'Delete',

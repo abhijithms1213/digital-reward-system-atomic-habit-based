@@ -8,9 +8,15 @@ import 'reminders.dart';
 import 'store.dart';
 
 class AddHabitPage extends StatefulWidget {
-  const AddHabitPage({super.key, required this.store, this.draftId});
+  const AddHabitPage({
+    super.key,
+    required this.store,
+    this.draftId,
+    this.editId,
+  });
   final HabitStore store;
   final int? draftId;
+  final int? editId;
 
   @override
   State<AddHabitPage> createState() => _AddHabitPageState();
@@ -42,15 +48,21 @@ class _AddHabitPageState extends State<AddHabitPage> {
   final affirmations = List.filled(5, '');
   final encouragements = List.filled(5, '');
   bool get guided => direction == 'build' && challenge;
-  List<int> get flow => [
-    0,
-    if (direction == 'build') 5,
-    if (guided) ...[6, 7, 8, 9],
-    1,
-    2,
-    3,
-    4,
-  ];
+  List<int> get flow => widget.editId != null
+      ? [
+          1,
+          if (guided) ...[7, 8, 9],
+          3,
+          4,
+        ]
+      : [
+          if (direction == 'build') 5,
+          if (guided) ...[1, 7, 8, 9],
+          if (!guided) 1,
+          2,
+          3,
+          4,
+        ];
   int get position => flow.indexOf(step);
   Map<String, dynamic> get plan => {
     'preset': preset,
@@ -65,7 +77,7 @@ class _AddHabitPageState extends State<AddHabitPage> {
   final name = TextEditingController();
   final target = TextEditingController(text: '2');
   final scroll = ScrollController();
-  int step = 0;
+  int step = 5;
   String direction = 'build';
   String icon = 'book';
   Color color = HabitStyle.colors[3];
@@ -80,12 +92,32 @@ class _AddHabitPageState extends State<AddHabitPage> {
   @override
   void initState() {
     super.initState();
-    final row = widget.draftId == null
+    final row = widget.editId != null
+        ? widget.store.box.get(widget.editId)
+        : widget.draftId == null
         ? null
         : widget.store.box.get(widget.draftId);
-    if (row?['draft'] != true) return;
-    final data = Map<String, dynamic>.from(row!['draftData'] as Map);
-    step = ((data['step'] as int?) ?? 0).clamp(0, titles.length - 1);
+    if (row == null || (widget.editId == null && row['draft'] != true)) return;
+    final data = widget.editId != null
+        ? <String, dynamic>{
+            'step': 0,
+            'name': row['name'],
+            'direction': row['direction'] ?? 'build',
+            'challenge': row['challenge'] is Map,
+            'plan': row['challenge'],
+            'reward': row['baseMode'],
+            'icon': row['icon'],
+            'color': row['color'],
+            'repeat': row['repeat'],
+            'target': '${row['target'] ?? 2}',
+            'categories': row['categories'],
+            'reminder': row['reminderMinutes'] != null,
+            'reminderMinutes': row['reminderMinutes'],
+          }
+        : Map<String, dynamic>.from(row['draftData'] as Map);
+    step = widget.editId != null
+        ? 1
+        : ((data['step'] as int?) ?? 0).clamp(0, titles.length - 1);
     name.text = data['name'] as String? ?? '';
     target.text = data['target'] as String? ?? '2';
     direction = data['direction'] as String? ?? 'build';
@@ -175,8 +207,9 @@ class _AddHabitPageState extends State<AddHabitPage> {
     if (text.isEmpty) return 'Enter a habit name to continue.';
     if (widget.store.habitIds.any(
       (id) =>
+          id != widget.editId &&
           widget.store.box.get(id)!['name'].toString().trim().toLowerCase() ==
-          text.toLowerCase(),
+              text.toLowerCase(),
     )) {
       return 'A habit with this name already exists.';
     }
@@ -186,7 +219,6 @@ class _AddHabitPageState extends State<AddHabitPage> {
   Future<void> next() async {
     if (saving) return;
     String? message;
-    if (step == 6 && preset.isEmpty) message = 'Choose a habit to start.';
     if (step == 7 && affirmations.every((s) => s.trim().isEmpty)) {
       message = 'Add at least one affirmation.';
     }
@@ -227,6 +259,7 @@ class _AddHabitPageState extends State<AddHabitPage> {
         name.text.trim(),
         reward,
         draftId: widget.draftId,
+        existingId: widget.editId,
         settings: {
           'kind': 'tick',
           if (guided)
@@ -377,46 +410,18 @@ class _AddHabitPageState extends State<AddHabitPage> {
                             'Recommended · Daily affirmations and a timed practice',
                             Icons.flag_outlined,
                             challenge,
-                            () => setState(() => challenge = true),
+                            widget.editId == null
+                                ? () => setState(() => challenge = true)
+                                : () {},
                           ),
                           option(
                             'Normal',
                             'Track your habit at your own pace',
                             Icons.check_circle_outline,
                             !challenge,
-                            () => setState(() => challenge = false),
-                          ),
-                        ],
-                        6 => [
-                          for (final item in ['Meditation', 'Read a book'])
-                            option(
-                              item,
-                              item == 'Meditation'
-                                  ? 'Take a quiet moment'
-                                  : 'Make time for reading',
-                              item == 'Meditation'
-                                  ? Icons.self_improvement
-                                  : Icons.auto_stories,
-                              preset == item,
-                              () => setState(() {
-                                if (preset == item) return;
-                                preset = item;
-                                name.text = item;
-                                icon = item == 'Meditation' ? 'heart' : 'book';
-                                reward = item == 'Meditation'
-                                    ? 'med'
-                                    : 'reading';
-                              }),
-                            ),
-                          section('Goal · Recommended'),
-                          TextFormField(
-                            key: const ValueKey('goal'),
-                            initialValue: goal,
-                            onChanged: (v) => goal = v,
-                            maxLength: 160,
-                            decoration: const InputDecoration(
-                              labelText: 'Your goal (optional)',
-                            ),
+                            widget.editId == null
+                                ? () => setState(() => challenge = false)
+                                : () {},
                           ),
                         ],
                         7 => messages(affirmations, true),
@@ -691,6 +696,14 @@ class _AddHabitPageState extends State<AddHabitPage> {
         labelText: 'Habit name',
         hintText: 'e.g., Morning run, Read books',
       ),
+    ),
+    section('Goal · Recommended'),
+    TextFormField(
+      key: const ValueKey('goal'),
+      initialValue: goal,
+      onChanged: (v) => goal = v,
+      maxLength: 160,
+      decoration: const InputDecoration(labelText: 'Your goal (optional)'),
     ),
     section('Select icon'),
     Wrap(

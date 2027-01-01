@@ -55,8 +55,7 @@ class HabitStore {
         .toSet();
     for (final id in store.habitIds.toList()) {
       final row = store.box.get(id);
-      if (row?['custom'] != true &&
-          builtInModes.contains(row?['mode'])) {
+      if (row?['custom'] != true && builtInModes.contains(row?['mode'])) {
         await store.box.delete(id);
       }
     }
@@ -75,12 +74,15 @@ class HabitStore {
     String baseMode, {
     Map<String, dynamic> settings = const {},
     int? draftId,
+    int? existingId,
   }) async {
     final base = Categories.defaults.firstWhere(
       (category) => category.modeName == baseMode,
     );
-    final draft = draftId == null ? null : box.get(draftId);
-    if (draftId != null && draft?['draft'] != true) {
+    final targetId = existingId ?? draftId;
+    final draft = targetId == null ? null : box.get(targetId);
+    final editing = existingId != null && draft?['custom'] == true;
+    if (targetId != null && draft?['draft'] != true && !editing) {
       throw StateError('This draft is no longer available.');
     }
     final mode = 'custom:${DateTime.now().microsecondsSinceEpoch}';
@@ -91,10 +93,12 @@ class HabitStore {
       'baseMode': baseMode,
       'lottieResource': base.lottieResource,
       'custom': true,
-      'days': <String>[],
+      'days': editing
+          ? List<String>.from(draft?['days'] as List? ?? const [])
+          : <String>[],
     };
-    final id = draftId ?? await box.add(row);
-    if (draftId != null) await box.put(id, row);
+    final id = targetId ?? await box.add(row);
+    if (targetId != null) await box.put(id, row);
     final reminder = settings['reminderMinutes'] as int?;
     if (reminder != null) {
       try {

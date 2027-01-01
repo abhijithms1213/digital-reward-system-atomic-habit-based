@@ -1,6 +1,5 @@
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/zen_description"
     android:accessibilityEventTypes="typeWindowStateChanged"
-    android:packageNames="com.instagram.android,com.facebook.katana,com.instagram.lite,com.facebook.lite"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:canRetrieveWindowContent="false" />

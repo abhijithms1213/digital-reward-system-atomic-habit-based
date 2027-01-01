@@ -26,6 +26,10 @@ class ChallengePage extends StatefulWidget {
     this.encouragement = false,
     this.restoredEnd,
     this.onDeadline,
+    this.zenPackages = const [],
+    this.initialElapsed = 0,
+    this.initialPracticeStarted = false,
+    this.onProgress,
   });
   final String name;
   final Map plan;
@@ -33,6 +37,10 @@ class ChallengePage extends StatefulWidget {
   final bool encouragement;
   final DateTime? restoredEnd;
   final ValueChanged<DateTime?>? onDeadline;
+  final List<String> zenPackages;
+  final int initialElapsed;
+  final bool initialPracticeStarted;
+  final void Function(int elapsed, bool practiceStarted)? onProgress;
 
   @override
   State<ChallengePage> createState() => _ChallengePageState();
@@ -47,6 +55,8 @@ class _ChallengePageState extends State<ChallengePage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    elapsed = widget.initialElapsed.clamp(0, total);
+    practiceStarted = widget.initialPracticeStarted;
     final end = widget.restoredEnd;
     if (end != null && !widget.encouragement) {
       deadline = end;
@@ -80,6 +90,7 @@ class _ChallengePageState extends State<ChallengePage>
         } else {
           deadline = null;
           ZenMode.deadline(null);
+          ZenMode.configure(const []);
           notifications.clear();
         }
       });
@@ -166,6 +177,7 @@ class _ChallengePageState extends State<ChallengePage>
       if (deadline == null) {
         deadline = DateTime.now().add(Duration(seconds: total - elapsed));
         widget.onDeadline?.call(deadline);
+        ZenMode.configure(widget.zenPackages);
       }
       notifications.schedule(widget.name, deadline!);
       ZenMode.deadline(deadline);
@@ -173,8 +185,10 @@ class _ChallengePageState extends State<ChallengePage>
     final offset = elapsed;
     timer = Timer.periodic(const Duration(seconds: 1), (t) {
       setState(() => elapsed = offset + t.tick);
+      widget.onProgress?.call(elapsed, practiceStarted);
       if (!widget.encouragement && !practiceStarted && elapsed >= phraseTime) {
         elapsed = phraseTime;
+        widget.onProgress?.call(elapsed, false);
         t.cancel();
         return;
       }
@@ -183,6 +197,7 @@ class _ChallengePageState extends State<ChallengePage>
         deadline = null;
         if (practiceStarted) {
           ZenMode.deadline(null);
+          ZenMode.configure(const []);
           if (WidgetsBinding.instance.lifecycleState ==
               AppLifecycleState.resumed) {
             notifications.clear();
@@ -199,6 +214,7 @@ class _ChallengePageState extends State<ChallengePage>
       timer!.cancel();
       if (practiceStarted) widget.onDeadline?.call(null);
       if (practiceStarted) ZenMode.deadline(null);
+      if (practiceStarted) ZenMode.configure(const []);
       deadline = null;
       notifications.clear();
     } else {
@@ -211,6 +227,7 @@ class _ChallengePageState extends State<ChallengePage>
     WidgetsBinding.instance.removeObserver(this);
     if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.detached) {
       if (practiceStarted) ZenMode.deadline(null);
+      if (practiceStarted) ZenMode.configure(const []);
       notifications.clear();
     }
     timer?.cancel();

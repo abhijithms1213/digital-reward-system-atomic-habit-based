@@ -34,6 +34,11 @@ class MainActivity : FlutterActivity() {
                         prefs.edit().putLong("end", (call.arguments as? Number)?.toLong() ?: 0L).apply()
                         result.success(null)
                     }
+                    "packages" -> {
+                        val values = (call.arguments as? List<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet()
+                        prefs.edit().putStringSet("packages", values).apply()
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
             }
