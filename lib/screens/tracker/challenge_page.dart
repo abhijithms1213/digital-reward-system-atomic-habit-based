@@ -51,6 +51,7 @@ class _ChallengePageState extends State<ChallengePage>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final notifications = TaskNotifications();
   final music = AudioPlayer();
+  bool muted = false;
   DateTime? deadline;
 
   @override
@@ -95,7 +96,7 @@ class _ChallengePageState extends State<ChallengePage>
             : 'assets/audio/Positives_Habitio.mp3',
       );
       await music.setLoopMode(LoopMode.one);
-      await music.setVolume(1);
+      await music.setVolume(muted ? 0 : 1);
       await music.play();
     } catch (error) {
       debugPrint('[Challenge] background music unavailable: $error');
@@ -447,6 +448,21 @@ class _ChallengePageState extends State<ChallengePage>
                             semanticLabel: 'Restart timer',
                           ),
                         ),
+                        if (widget.encouragement)
+                          _tile(
+                            onTap: () {
+                              setState(() => muted = !muted);
+                              music.setVolume(muted ? 0 : 1);
+                            },
+                            child: Icon(
+                              muted
+                                  ? Icons.volume_off_rounded
+                                  : Icons.volume_up_rounded,
+                              color: _muted,
+                              size: 20,
+                              semanticLabel: muted ? 'Unmute' : 'Mute',
+                            ),
+                          ),
                       ],
                     ),
                   ),
