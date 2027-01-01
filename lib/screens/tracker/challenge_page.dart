@@ -61,7 +61,6 @@ class _ChallengePageState extends State<ChallengePage>
     if (widget.zenPackages.isEmpty) ZenMode.disable();
     elapsed = widget.initialElapsed.clamp(0, total);
     practiceStarted = widget.initialPracticeStarted;
-    unawaited(_startMusic());
     debugPrint(
       '[Challenge] ${widget.name}: '
       'mode=${RushMode.enabled.value ? 'rush' : 'normal'}, '
@@ -205,6 +204,7 @@ class _ChallengePageState extends State<ChallengePage>
   }
 
   void start() {
+    unawaited(_startMusic());
     if (!widget.encouragement && elapsed >= phraseTime) {
       if (!practiceStarted) notifications.prepare();
       practiceStarted = true;
@@ -247,6 +247,7 @@ class _ChallengePageState extends State<ChallengePage>
   void toggle() => setState(() {
     if (timer?.isActive ?? false) {
       timer!.cancel();
+      music.pause();
       if (practiceStarted) widget.onDeadline?.call(null);
       if (practiceStarted) ZenMode.deadline(null);
       if (practiceStarted) ZenMode.configure(const []);
@@ -277,7 +278,7 @@ class _ChallengePageState extends State<ChallengePage>
     );
     if (confirmed != true || !mounted) return;
     timer?.cancel();
-    music.dispose();
+    await music.stop();
     deadline = null;
     practiceStarted = false;
     notifications.clear();
