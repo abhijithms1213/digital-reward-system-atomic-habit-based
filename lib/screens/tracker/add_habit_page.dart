@@ -76,6 +76,8 @@ class _AddHabitPageState extends State<AddHabitPage> {
   };
   final name = TextEditingController();
   final target = TextEditingController(text: '2');
+  final affirmationInput = TextEditingController();
+  final encouragementInput = TextEditingController();
   final scroll = ScrollController();
   int step = 5;
   String direction = 'build';
@@ -88,6 +90,16 @@ class _AddHabitPageState extends State<AddHabitPage> {
   int reminderMinutes = 9 * 60;
   bool saving = false;
   String? error;
+
+  @override
+  void dispose() {
+    name.dispose();
+    target.dispose();
+    affirmationInput.dispose();
+    encouragementInput.dispose();
+    scroll.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -185,14 +197,6 @@ class _AddHabitPageState extends State<AddHabitPage> {
     }
   }
 
-  @override
-  void dispose() {
-    name.dispose();
-    target.dispose();
-    scroll.dispose();
-    super.dispose();
-  }
-
   void move(int value) {
     FocusScope.of(context).unfocus();
     setState(() {
@@ -219,12 +223,6 @@ class _AddHabitPageState extends State<AddHabitPage> {
   Future<void> next() async {
     if (saving) return;
     String? message;
-    if (step == 7 && affirmations.every((s) => s.trim().isEmpty)) {
-      message = 'Add at least one affirmation.';
-    }
-    if (step == 9 && encouragements.any((s) => s.trim().isEmpty)) {
-      message = 'Enter all five encouragements.';
-    }
     if (step == 1) message = validateName();
     if (step == 2 && repeat != 'daily') {
       final number = int.tryParse(target.text);
@@ -597,23 +595,77 @@ class _AddHabitPageState extends State<AddHabitPage> {
     );
   }
 
-  List<Widget> messages(List<String> values, bool before) => [
-    info(
-      before
-          ? 'Write up to five positive things you look forward to. For example, “I feel calmer after I meditate.”'
-          : 'Write five encouraging words or short phrases for yourself.',
-    ),
-    for (var i = 0; i < 5; i++)
-      TextFormField(
-        key: ValueKey('$step-$i'),
-        initialValue: values[i],
-        onChanged: (v) => values[i] = v,
-        maxLength: 120,
-        decoration: InputDecoration(
-          labelText: "${before ? 'Affirmation' : 'Encouragement'} ${i + 1}",
-        ),
+  List<Widget> messages(List<String> values, bool before) {
+    final input = before ? affirmationInput : encouragementInput;
+    final label = before ? 'affirmation' : 'encouragement';
+    final entries = values.where((value) => value.trim().isNotEmpty).toList();
+    return [
+      info(
+        before
+            ? 'Write up to five positive things you look forward to. For example, “I feel calmer after I meditate.”'
+            : 'Write up to five encouraging words or short phrases for yourself.',
       ),
-  ];
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: TextField(
+              controller: input,
+              maxLength: 120,
+              decoration: InputDecoration(
+                labelText: 'Add $label',
+                hintText: 'Type a sentence',
+                counterText: '',
+              ),
+              onSubmitted: (_) => addMessage(values, input),
+            ),
+          ),
+          const SizedBox(width: 8),
+          IconButton.filled(
+            tooltip: 'Add',
+            onPressed: entries.length >= 5
+                ? null
+                : () => addMessage(values, input),
+            icon: const Icon(Icons.check),
+          ),
+        ],
+      ),
+      const SizedBox(height: 12),
+      for (final entry in entries)
+        Card(
+          color: green.withValues(alpha: .12),
+          child: ListTile(
+            dense: true,
+            leading: Icon(Icons.check_circle, color: green),
+            title: Text(entry),
+            trailing: IconButton(
+              tooltip: 'Remove',
+              icon: const Icon(Icons.close),
+              onPressed: () => setState(() {
+                final index = values.indexOf(entry);
+                if (index >= 0) values[index] = '';
+              }),
+            ),
+          ),
+        ),
+      if (entries.length == 5)
+        const Padding(
+          padding: EdgeInsets.only(top: 4),
+          child: Text('Maximum of 5 entries reached.'),
+        ),
+    ];
+  }
+
+  void addMessage(List<String> values, TextEditingController input) {
+    final text = input.text.trim();
+    if (text.isEmpty) return;
+    final index = values.indexWhere((value) => value.trim().isEmpty);
+    if (index < 0) return;
+    setState(() {
+      values[index] = text;
+      input.clear();
+    });
+  }
 
   List<Widget> typeStep() => [
     option(

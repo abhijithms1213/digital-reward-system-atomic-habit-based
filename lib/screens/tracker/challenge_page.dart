@@ -58,6 +58,13 @@ class _ChallengePageState extends State<ChallengePage>
     if (widget.zenPackages.isEmpty) ZenMode.disable();
     elapsed = widget.initialElapsed.clamp(0, total);
     practiceStarted = widget.initialPracticeStarted;
+    debugPrint(
+      '[Challenge] ${widget.name}: '
+      'mode=${RushMode.enabled.value ? 'rush' : 'normal'}, '
+      'type=${widget.encouragement ? 'encouragement' : 'affirmation'}, '
+      'phraseDuration=${phraseTime}s, taskDuration=${duration}s, '
+      'showing=${_phrases.length}/${widget.encouragement ? 'encouragements' : 'affirmations'}',
+    );
     final end = widget.restoredEnd;
     if (end != null && !widget.encouragement) {
       deadline = end;
@@ -125,10 +132,13 @@ class _ChallengePageState extends State<ChallengePage>
     final value =
         widget.plan[widget.encouragement ? 'encouragements' : 'affirmations'];
     if (value is! Iterable) return const [];
+    // A 30-second phrase window cannot comfortably display all five entries.
+    // Keep the same three-entry limit used by Rush mode for this short case.
+    final limit = phraseTime <= 30 || RushMode.enabled.value ? 3 : 5;
     return value
         .map((item) => item.toString().trim())
         .where((item) => item.isNotEmpty)
-        .take(RushMode.enabled.value ? 3 : 5)
+        .take(limit)
         .toList();
   }
 
