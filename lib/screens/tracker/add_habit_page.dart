@@ -506,7 +506,7 @@ class _AddHabitPageState extends State<AddHabitPage> {
                       child: SizedBox(
                         height: 56,
                         child: FilledButton(
-                          onPressed: saving || !messageStepReady ? null : next,
+                          onPressed: saving ? null : next,
                           style: FilledButton.styleFrom(
                             backgroundColor: green,
                             padding: const EdgeInsets.symmetric(horizontal: 8),
