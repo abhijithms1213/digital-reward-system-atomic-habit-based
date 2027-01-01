@@ -261,6 +261,7 @@ class _TrackerPageState extends State<TrackerPage> {
   }
 
   Future<void> additionalSettings(HabitStore store, int id) async {
+    final row = store.box.get(id);
     final choice = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -276,9 +277,24 @@ class _TrackerPageState extends State<TrackerPage> {
               ),
             ListTile(
               leading: const Icon(Icons.music_note),
-              title: const Text('Add music'),
-              subtitle: Text(store.box.get(id)?['musicName'] ?? 'MP3 or WAV'),
-              onTap: () => Navigator.pop(sheet, 'music'),
+              title: const Text('Affirmation music'),
+              subtitle: Text(row?['affirmationMusicName'] ?? 'Default music'),
+              onTap: () => Navigator.pop(sheet, 'affirmationMusic'),
+              trailing: TextButton(
+                onPressed: () => Navigator.pop(sheet, 'resetAffirmationMusic'),
+                child: const Text('Reset'),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.music_note),
+              title: const Text('Encouragement music'),
+              subtitle: Text(row?['encouragementMusicName'] ?? 'Default music'),
+              onTap: () => Navigator.pop(sheet, 'encouragementMusic'),
+              trailing: TextButton(
+                onPressed: () =>
+                    Navigator.pop(sheet, 'resetEncouragementMusic'),
+                child: const Text('Reset'),
+              ),
             ),
           ],
         ),
@@ -287,6 +303,28 @@ class _TrackerPageState extends State<TrackerPage> {
     if (!mounted || choice == null) return;
     if (choice == 'zen') {
       await zenSettings(store, id);
+      return;
+    }
+    final musicKey = choice == 'affirmationMusic'
+        ? 'affirmationMusic'
+        : 'encouragementMusic';
+    if (choice.startsWith('reset')) {
+      if (row != null) {
+        await store.box.put(id, {
+          ...row,
+          '${musicKey}Path': null,
+          '${musicKey}Name': null,
+        });
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                '${musicKey == 'affirmationMusic' ? 'Affirmation' : 'Encouragement'} music reset to default',
+              ),
+            ),
+          );
+        }
+      }
       return;
     }
     try {
@@ -371,8 +409,8 @@ class _TrackerPageState extends State<TrackerPage> {
       if (row == null) return;
       await store.box.put(id, {
         ...row,
-        'musicPath': copy.path,
-        'musicName': file.name,
+        '${musicKey}Path': copy.path,
+        '${musicKey}Name': file.name,
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -531,7 +569,8 @@ class _TrackerPageState extends State<TrackerPage> {
               onDeadline: (end) => save(() => saveTask(end)),
               initialElapsed: (savedState?['elapsed'] as num?)?.toInt() ?? 0,
               initialPracticeStarted: savedState?['practiceStarted'] == true,
-              musicPath: row['musicPath'] as String?,
+              musicPath:
+                  (row['affirmationMusicPath'] ?? row['musicPath']) as String?,
               onProgress: (elapsed, practiceStarted) =>
                   saveProgress(elapsed, practiceStarted),
             ),
