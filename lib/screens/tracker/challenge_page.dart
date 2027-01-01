@@ -36,6 +36,7 @@ class ChallengePage extends StatefulWidget {
     this.onProgress,
     this.musicPath,
     this.backgroundPath,
+    this.backgroundAffirmations = false,
     this.previewBackground = false,
     this.taskMusicPath,
   });
@@ -51,6 +52,7 @@ class ChallengePage extends StatefulWidget {
   final void Function(int elapsed, bool practiceStarted)? onProgress;
   final String? musicPath;
   final String? backgroundPath;
+  final bool backgroundAffirmations;
   final bool previewBackground;
   final String? taskMusicPath;
 
@@ -194,6 +196,11 @@ class _ChallengePageState extends State<ChallengePage>
     const Alignment(0, 0.2),
   ]..shuffle();
 
+  bool get _glassAffirmations =>
+      !widget.encouragement &&
+      widget.backgroundAffirmations &&
+      widget.backgroundPath != null;
+
   Widget _moving({
     required Key key,
     required int spot,
@@ -214,7 +221,32 @@ class _ChallengePageState extends State<ChallengePage>
             opacity: visible ? 1 : 0,
             duration: const Duration(milliseconds: 1800),
             curve: Curves.easeInOut,
-            child: _Words(text),
+            child: _glassAffirmations
+                ? ClipRRect(
+                    borderRadius: BorderRadius.circular(24),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 14,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0x9914332a),
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(color: Colors.white54),
+                        ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 238),
+                            child: _Words(text, color: Colors.white, size: 25),
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                : _Words(text),
           ),
         ),
       ),
@@ -383,6 +415,14 @@ class _ChallengePageState extends State<ChallengePage>
     }
 
     final remaining = before ? phraseTime - elapsed : total - elapsed;
+    if (before && started && _glassAffirmations) {
+      return _imageTimer(
+        FileImage(File(widget.backgroundPath!)),
+        remaining,
+        running,
+        phrase: content,
+      );
+    }
     if (practiceStarted && !before && !finished && !widget.encouragement) {
       final path = widget.backgroundPath;
       final ImageProvider? image = path != null
@@ -408,6 +448,19 @@ class _ChallengePageState extends State<ChallengePage>
         child: AnimatedContainer(
           duration: const Duration(seconds: 3),
           decoration: BoxDecoration(
+            image:
+                before &&
+                    widget.backgroundAffirmations &&
+                    widget.backgroundPath != null
+                ? DecorationImage(
+                    image: FileImage(File(widget.backgroundPath!)),
+                    fit: BoxFit.cover,
+                    colorFilter: ColorFilter.mode(
+                      Colors.black.withValues(alpha: .28),
+                      BlendMode.darken,
+                    ),
+                  )
+                : null,
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
@@ -547,7 +600,12 @@ class _ChallengePageState extends State<ChallengePage>
     );
   }
 
-  Widget _imageTimer(ImageProvider image, int remaining, bool running) {
+  Widget _imageTimer(
+    ImageProvider image,
+    int remaining,
+    bool running, {
+    Widget? phrase,
+  }) {
     final time =
         '${(remaining ~/ 60).toString().padLeft(2, '0')}:${(remaining % 60).toString().padLeft(2, '0')}';
     return Scaffold(
@@ -578,77 +636,101 @@ class _ChallengePageState extends State<ChallengePage>
               ),
             ),
           ),
-          SafeArea(
-            child: Align(
-              alignment: Alignment.bottomCenter,
+          if (phrase != null)
+            SafeArea(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(40),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: const Color(0x80305953),
-                        border: Border.all(color: Colors.white38),
-                        borderRadius: BorderRadius.circular(40),
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.only(left: 6),
-                              child: Text(
-                                time,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontFeatures: [FontFeature.tabularFigures()],
-                                ),
+                padding: const EdgeInsets.fromLTRB(20, 36, 20, 104),
+                child: phrase,
+              ),
+            ),
+          Positioned(
+            bottom: MediaQuery.paddingOf(context).bottom,
+            left: 0,
+            right: 0,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(40),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: const Color(0x80305953),
+                      border: Border.all(color: Colors.white38),
+                      borderRadius: BorderRadius.circular(40),
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    height: 52,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.only(left: 6),
+                            child: Text(
+                              time,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontFeatures: [FontFeature.tabularFigures()],
                               ),
                             ),
                           ),
+                        ),
+                        IconButton(
+                          onPressed: toggle,
+                          tooltip: running ? 'Pause' : 'Resume',
+                          color: Colors.white,
+                          icon: Icon(
+                            running
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                          ),
+                        ),
+                        if (phrase != null)
                           IconButton(
-                            onPressed: toggle,
-                            tooltip: running ? 'Pause' : 'Resume',
+                            tooltip: muted ? 'Unmute' : 'Mute',
                             color: Colors.white,
                             icon: Icon(
-                              running
-                                  ? Icons.pause_rounded
-                                  : Icons.play_arrow_rounded,
+                              muted
+                                  ? Icons.volume_off_rounded
+                                  : Icons.volume_up_rounded,
+                            ),
+                            onPressed: () {
+                              setState(() => muted = !muted);
+                              music.setVolume(
+                                muted ? 0 : (remaining / 5).clamp(0.0, 1.0),
+                              );
+                            },
+                          )
+                        else if (widget.taskMusicPath?.isNotEmpty == true)
+                          IconButton(
+                            onPressed: () async {
+                              if (taskMusic.playing) {
+                                await taskMusic.pause();
+                              } else {
+                                await taskMusic.play();
+                              }
+                              if (mounted) setState(() => muted = !muted);
+                            },
+                            tooltip: muted ? 'Play music' : 'Pause music',
+                            color: Colors.white,
+                            icon: Icon(
+                              muted
+                                  ? Icons.volume_off_rounded
+                                  : Icons.volume_up_rounded,
                             ),
                           ),
-                          if (widget.taskMusicPath?.isNotEmpty == true)
-                            IconButton(
-                              onPressed: () async {
-                                if (taskMusic.playing) {
-                                  await taskMusic.pause();
-                                } else {
-                                  await taskMusic.play();
-                                }
-                                if (mounted) setState(() => muted = !muted);
-                              },
-                              tooltip: muted ? 'Play music' : 'Pause music',
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: IconButton(
+                              onPressed: restartTimer,
+                              tooltip: 'Restart timer',
                               color: Colors.white,
-                              icon: Icon(
-                                muted
-                                    ? Icons.volume_off_rounded
-                                    : Icons.volume_up_rounded,
-                              ),
-                            ),
-                          Expanded(
-                            child: Align(
-                              alignment: Alignment.centerRight,
-                              child: IconButton(
-                                onPressed: restartTimer,
-                                tooltip: 'Restart timer',
-                                color: Colors.white,
-                                icon: const Icon(Icons.restart_alt_rounded),
-                              ),
+                              icon: const Icon(Icons.restart_alt_rounded),
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

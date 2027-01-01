@@ -355,34 +355,50 @@ class _TrackerPageState extends State<TrackerPage> {
           picked = files.single;
         }
         final source = picked == null ? null : File(picked.path!);
+        var useForAffirmations = row?['backgroundAffirmations'] == true;
         final confirmed = await showDialog<bool>(
           context: context,
-          builder: (ctx) => AlertDialog(
-            title: Text(
-              reset ? 'Reset task background?' : 'Preview task background',
-            ),
-            content: source == null
-                ? null
-                : SizedBox(
-                    width: 280,
-                    height: 340,
-                    child: Image.file(
-                      source,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) =>
-                          const Center(child: Text('Cannot open image')),
+          builder: (ctx) => StatefulBuilder(
+            builder: (ctx, setDialogState) => AlertDialog(
+              title: Text(
+                reset ? 'Reset task background?' : 'Preview task background',
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (source != null)
+                    SizedBox(
+                      width: 280,
+                      height: 340,
+                      child: Image.file(
+                        source,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) =>
+                            const Center(child: Text('Cannot open image')),
+                      ),
                     ),
-                  ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Cancel'),
+                  if (!reset)
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Use for affirmations'),
+                      value: useForAffirmations,
+                      onChanged: (value) => setDialogState(
+                        () => useForAffirmations = value == true,
+                      ),
+                    ),
+                ],
               ),
-              FilledButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: Text(reset ? 'Reset' : 'Confirm'),
-              ),
-            ],
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: Text(reset ? 'Reset' : 'Confirm'),
+                ),
+              ],
+            ),
           ),
         );
         if (confirmed != true) return;
@@ -401,6 +417,7 @@ class _TrackerPageState extends State<TrackerPage> {
           ...current,
           'backgroundPath': copy?.path,
           'backgroundName': picked?.name,
+          'backgroundAffirmations': reset ? false : useForAffirmations,
         });
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -709,6 +726,7 @@ class _TrackerPageState extends State<TrackerPage> {
               initialElapsed: (savedState?['elapsed'] as num?)?.toInt() ?? 0,
               initialPracticeStarted: savedState?['practiceStarted'] == true,
               backgroundPath: row['backgroundPath'] as String?,
+              backgroundAffirmations: row['backgroundAffirmations'] == true,
               previewBackground: !row.containsKey('backgroundPath'),
               taskMusicPath: row['taskMusicPath'] as String?,
               musicPath:
