@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:file_picker/file_picker.dart';
 import '../lottie/controller.dart';
 import '../lottie/model/habit_models.dart';
 import 'store.dart';
@@ -253,6 +254,19 @@ class _TrackerPageState extends State<TrackerPage> {
         ),
       ),
     );
+    if (mounted) setState(() {});
+  }
+
+  Future<void> musicSettings(HabitStore store, int id) async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['mp3', 'wav'],
+      withData: false,
+    );
+    if (result == null || result.files.single.path == null) return;
+    final row = store.box.get(id);
+    if (row == null) return;
+    await store.box.put(id, {...row, 'musicPath': result.files.single.path});
     if (mounted) setState(() {});
   }
 
@@ -710,12 +724,15 @@ class _TrackerPageState extends State<TrackerPage> {
                                       edit(store, id);
                                     else if (action == 'Zen')
                                       zenSettings(store, id);
+                                    else if (action == 'Music')
+                                      musicSettings(store, id);
                                     else
                                       remove(store, id, name);
                                   },
                                   itemBuilder: (_) => [
                                     for (final action in [
                                       'Edit',
+                                      if (row['challenge'] is Map) 'Music',
                                       if (row['challenge'] is Map &&
                                           ZenMode.supported)
                                         'Zen',
