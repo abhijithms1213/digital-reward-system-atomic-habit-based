@@ -277,6 +277,22 @@ class _TrackerPageState extends State<TrackerPage> {
     if (confirmed == true && mounted) await save(() => store.delete(id));
   }
 
+  void showAbout() {
+    showAboutDialog(
+      context: context,
+      applicationName: 'drewardsystem',
+      applicationVersion: '1.0.0',
+      applicationIcon: const Icon(
+        Icons.check_circle,
+        color: Color(0xff00b96b),
+        size: 36,
+      ),
+      children: const [
+        Text('Build better habits with short, focused daily routines.'),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -864,6 +880,16 @@ class _TrackerPageState extends State<TrackerPage> {
                     ),
                   ],
                 ),
+              ),
+              IconButton(
+                tooltip: 'Settings',
+                onPressed: showAbout,
+                style: IconButton.styleFrom(
+                  backgroundColor: green,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.all(14),
+                ),
+                icon: const Icon(Icons.settings_outlined),
               ),
             ],
           ),
