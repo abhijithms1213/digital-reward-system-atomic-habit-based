@@ -33,10 +33,12 @@ class _AddHabitPageState extends State<AddHabitPage> {
   bool challenge = false;
   String preset = '';
   String goal = '';
-  String minutes = '5';
+  static const taskTimes = <num>[0.5, 1, 2, 5, 10];
+  static const phraseTimes = <num>[0.5, 1];
+  num minutes = 5;
   bool advanced = false;
-  String cravingMinutes = '1';
-  String encouragementMinutes = '1';
+  num cravingMinutes = 1;
+  num encouragementMinutes = 1;
   final affirmations = List.filled(5, '');
   final encouragements = List.filled(5, '');
   bool get guided => direction == 'build' && challenge;
@@ -54,6 +56,7 @@ class _AddHabitPageState extends State<AddHabitPage> {
     'preset': preset,
     'goal': goal,
     'minutes': minutes,
+    'advanced': advanced,
     'cravingMinutes': cravingMinutes,
     'encouragementMinutes': encouragementMinutes,
     'affirmations': affirmations.toList(),
@@ -90,7 +93,15 @@ class _AddHabitPageState extends State<AddHabitPage> {
     if (data['plan'] case final Map saved) {
       preset = saved['preset'];
       goal = saved['goal'];
-      minutes = saved['minutes'];
+      num restore(String key, List<num> choices, num fallback) {
+        final value = num.tryParse('${saved[key]}');
+        return choices.contains(value) ? value! : fallback;
+      }
+
+      minutes = restore('minutes', taskTimes, 5);
+      advanced = saved['advanced'] == true;
+      cravingMinutes = restore('cravingMinutes', phraseTimes, 1);
+      encouragementMinutes = restore('encouragementMinutes', phraseTimes, 1);
       affirmations.setAll(0, List<String>.from(saved['affirmations']));
       encouragements.setAll(0, List<String>.from(saved['encouragements']));
     }
@@ -179,10 +190,6 @@ class _AddHabitPageState extends State<AddHabitPage> {
     if (step == 7 && affirmations.every((s) => s.trim().isEmpty)) {
       message = 'Add at least one affirmation.';
     }
-    final duration = int.tryParse(minutes) ?? 0;
-    if (step == 8 && (duration < 1 || duration > 1440)) {
-      message = 'Enter 1 to 1440 whole minutes.';
-    }
     if (step == 9 && encouragements.any((s) => s.trim().isEmpty)) {
       message = 'Enter all five encouragements.';
     }
@@ -225,7 +232,6 @@ class _AddHabitPageState extends State<AddHabitPage> {
           if (guided)
             'challenge': {
               ...plan,
-              'minutes': int.parse(minutes),
               'goal': goal.trim(),
               'affirmations': affirmations
                   .map((s) => s.trim())
@@ -235,12 +241,8 @@ class _AddHabitPageState extends State<AddHabitPage> {
                   .map((s) => s.trim())
                   .where((s) => s.isNotEmpty)
                   .toList(),
-              'cravingMinutes': advanced
-                  ? int.tryParse(cravingMinutes) ?? 1
-                  : 1,
-              'encouragementMinutes': advanced
-                  ? int.tryParse(encouragementMinutes) ?? 1
-                  : 1,
+              'cravingMinutes': advanced ? cravingMinutes : 1,
+              'encouragementMinutes': advanced ? encouragementMinutes : 1,
             },
           'direction': direction,
           'icon': icon,
@@ -419,18 +421,8 @@ class _AddHabitPageState extends State<AddHabitPage> {
                         ],
                         7 => messages(affirmations, true),
                         8 => [
-                          info(
-                            'After two minutes of affirmations, spend this time doing your habit.',
-                          ),
-                          TextFormField(
-                            key: const ValueKey('minutes'),
-                            initialValue: minutes,
-                            onChanged: (v) => minutes = v,
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                              labelText: 'Minutes',
-                            ),
-                          ),
+                          section('Task time'),
+                          timeTiles(taskTimes, minutes, (v) => minutes = v),
                           SwitchListTile(
                             contentPadding: EdgeInsets.zero,
                             title: const Text('Advanced timing'),
@@ -439,21 +431,17 @@ class _AddHabitPageState extends State<AddHabitPage> {
                                 setState(() => advanced = value),
                           ),
                           if (advanced) ...[
-                            TextFormField(
-                              initialValue: cravingMinutes,
-                              onChanged: (v) => cravingMinutes = v,
-                              keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(
-                                labelText: 'Affirmation time (minutes)',
-                              ),
+                            section('Affirmations'),
+                            timeTiles(
+                              phraseTimes,
+                              cravingMinutes,
+                              (v) => cravingMinutes = v,
                             ),
-                            TextFormField(
-                              initialValue: encouragementMinutes,
-                              onChanged: (v) => encouragementMinutes = v,
-                              keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(
-                                labelText: 'Encouragement time (minutes)',
-                              ),
+                            section('Encouragement'),
+                            timeTiles(
+                              phraseTimes,
+                              encouragementMinutes,
+                              (v) => encouragementMinutes = v,
                             ),
                           ],
                         ],
@@ -644,6 +632,24 @@ class _AddHabitPageState extends State<AddHabitPage> {
           : 'Tick off each day you avoid the habit to build your streak.',
     ),
   ];
+
+  Widget timeTiles(List<num> choices, num selected, ValueChanged<num> select) =>
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final value in choices)
+            ChoiceChip(
+              label: Text(value == 0.5 ? '30 sec' : '$value min'),
+              selected: value == selected,
+              selectedColor: green.withValues(alpha: .13),
+              side: BorderSide(
+                color: value == selected ? green : Colors.black12,
+              ),
+              onSelected: (_) => setState(() => select(value)),
+            ),
+        ],
+      );
 
   Widget section(String title) => Padding(
     padding: const EdgeInsets.only(top: 24, bottom: 12),

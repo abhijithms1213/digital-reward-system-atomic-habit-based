@@ -2,7 +2,6 @@ import 'dart:typed_data';
 
 import 'package:drewardsystem/screens/tracker/add_habit_page.dart';
 import 'package:drewardsystem/screens/tracker/page.dart';
-import 'package:drewardsystem/screens/tracker/rush_mode.dart';
 import 'package:drewardsystem/screens/tracker/store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,7 +37,18 @@ void main() {
     await tester.enterText(find.byType(TextField).first, 'Calm');
     await tester.enterText(find.byType(TextField).at(1), 'Focus');
     await next(tester);
-    expect(find.text('5'), findsOneWidget);
+    expect(find.text('5 min'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.text('Advanced timing'));
+    await tester.pumpAndSettle();
+    expect(find.text('30 sec'), findsNWidgets(3));
+    for (var i = 0; i < 3; i++) {
+      final tile = find.text('30 sec').at(i);
+      await tester.ensureVisible(tile);
+      await tester.pumpAndSettle();
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+    }
     await next(tester);
     for (var i = 0; i < 5; i++) {
       await tester.enterText(find.byType(TextField).at(i), 'Well done $i');
@@ -48,18 +58,21 @@ void main() {
     }
     await tester.tap(find.text('Save habit'));
     await tester.pumpAndSettle();
-    RushMode.enabled.value = true;
-    addTearDown(() => RushMode.enabled.value = false);
+    final plan = store.box.values.single['challenge'];
+    expect(plan['encouragementMinutes'], 0.5);
     await tester.tap(find.byTooltip('Open reward for Meditation'));
-    await tester.pumpAndSettle();
-    expect(find.text('Calm'), findsOneWidget);
-    await tester.tap(find.text('Start'));
     await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Begin'));
+    await tester.pump();
+    expect(find.textContaining('Calm'), findsOneWidget);
     await tester.pump(const Duration(seconds: 15));
-    expect(find.text('Focus'), findsOneWidget);
+    expect(find.textContaining('Focus'), findsOneWidget);
     await tester.pump(const Duration(seconds: 15));
-    expect(find.text('01:00'), findsOneWidget);
-    await tester.pump(const Duration(minutes: 1));
+    await tester.tap(find.text('Start task'));
+    await tester.pump();
+    expect(find.text('00:30'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 30));
     expect(find.textContaining('Well done'), findsNothing);
     expect(find.text('Continue to reward'), findsOneWidget);
     expect(store.box.values.single['days'], isEmpty);
