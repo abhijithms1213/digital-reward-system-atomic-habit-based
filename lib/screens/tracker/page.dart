@@ -283,6 +283,22 @@ class _TrackerPageState extends State<TrackerPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            ListTile(
+              leading: const Icon(Icons.wallpaper),
+              title: const Text('Task background'),
+              subtitle: Text(
+                row?['backgroundName'] ?? 'Add image',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              onTap: () => Navigator.pop(sheet, 'image'),
+              trailing: row?['backgroundPath'] == null
+                  ? null
+                  : TextButton(
+                      onPressed: () => Navigator.pop(sheet, 'clearImage'),
+                      child: const Text('Reset'),
+                    ),
+            ),
             if (ZenMode.supported)
               ListTile(
                 leading: const Icon(Icons.spa_outlined),
@@ -296,6 +312,16 @@ class _TrackerPageState extends State<TrackerPage> {
               onTap: () => Navigator.pop(sheet, 'affirmationMusic'),
               trailing: TextButton(
                 onPressed: () => Navigator.pop(sheet, 'resetAffirmationMusic'),
+                child: const Text('Reset'),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.music_note),
+              title: const Text('Task music'),
+              subtitle: Text(row?['taskMusicName'] ?? 'Silent by default'),
+              onTap: () => Navigator.pop(sheet, 'taskMusic'),
+              trailing: TextButton(
+                onPressed: () => Navigator.pop(sheet, 'resetTaskMusic'),
                 child: const Text('Reset'),
               ),
             ),
@@ -319,8 +345,86 @@ class _TrackerPageState extends State<TrackerPage> {
       await zenSettings(store, id);
       return;
     }
-    final musicKey =
-        choice == 'affirmationMusic' || choice == 'resetAffirmationMusic'
+    if (choice == 'image' || choice == 'clearImage') {
+      try {
+        final reset = choice == 'clearImage';
+        PlatformFile? picked;
+        if (!reset) {
+          final files = await FilePicker.pickFiles(type: FileType.image);
+          if (!mounted || files.isEmpty) return;
+          picked = files.single;
+        }
+        final source = picked == null ? null : File(picked.path!);
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(
+              reset ? 'Reset task background?' : 'Preview task background',
+            ),
+            content: source == null
+                ? null
+                : SizedBox(
+                    width: 280,
+                    height: 340,
+                    child: Image.file(
+                      source,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) =>
+                          const Center(child: Text('Cannot open image')),
+                    ),
+                  ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(reset ? 'Reset' : 'Confirm'),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true) return;
+        final dir = await getApplicationSupportDirectory();
+        File? copy;
+        if (source != null) {
+          final decoded = await decodeImageFromList(await source.readAsBytes());
+          decoded.dispose();
+          copy = await source.copy(
+            '${dir.path}/background-$id-${DateTime.now().microsecondsSinceEpoch}',
+          );
+        }
+        final current = store.box.get(id);
+        if (current == null) return;
+        await store.box.put(id, {
+          ...current,
+          'backgroundPath': copy?.path,
+          'backgroundName': picked?.name,
+        });
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                reset ? 'Task background reset' : 'Task background saved',
+              ),
+            ),
+          );
+        }
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Could not update the task background.'),
+            ),
+          );
+        }
+      }
+      return;
+    }
+    final musicKey = choice == 'taskMusic' || choice == 'resetTaskMusic'
+        ? 'taskMusic'
+        : choice == 'affirmationMusic' || choice == 'resetAffirmationMusic'
         ? 'affirmationMusic'
         : 'encouragementMusic';
     if (choice.startsWith('reset')) {
@@ -604,6 +708,9 @@ class _TrackerPageState extends State<TrackerPage> {
               onDeadline: (end) => save(() => saveTask(end)),
               initialElapsed: (savedState?['elapsed'] as num?)?.toInt() ?? 0,
               initialPracticeStarted: savedState?['practiceStarted'] == true,
+              backgroundPath: row['backgroundPath'] as String?,
+              previewBackground: !row.containsKey('backgroundPath'),
+              taskMusicPath: row['taskMusicPath'] as String?,
               musicPath:
                   (row['affirmationMusicPath'] ?? row['musicPath']) as String?,
               onProgress: (elapsed, practiceStarted) =>

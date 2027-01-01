@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:ui' show ImageFilter;
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'rush_mode.dart';
@@ -32,6 +35,9 @@ class ChallengePage extends StatefulWidget {
     this.initialPracticeStarted = false,
     this.onProgress,
     this.musicPath,
+    this.backgroundPath,
+    this.previewBackground = false,
+    this.taskMusicPath,
   });
   final String name;
   final Map plan;
@@ -44,6 +50,9 @@ class ChallengePage extends StatefulWidget {
   final bool initialPracticeStarted;
   final void Function(int elapsed, bool practiceStarted)? onProgress;
   final String? musicPath;
+  final String? backgroundPath;
+  final bool previewBackground;
+  final String? taskMusicPath;
 
   @override
   State<ChallengePage> createState() => _ChallengePageState();
@@ -54,6 +63,7 @@ class _ChallengePageState extends State<ChallengePage>
   final notifications = TaskNotifications();
   final music = AudioPlayer();
   bool muted = false;
+  final taskMusic = AudioPlayer();
   DateTime? deadline;
 
   @override
@@ -224,6 +234,17 @@ class _ChallengePageState extends State<ChallengePage>
         ZenMode.configure(widget.zenPackages);
       }
       notifications.schedule(widget.name, deadline!);
+      if (widget.taskMusicPath?.isNotEmpty == true && !taskMusic.playing) {
+        unawaited(() async {
+          try {
+            await taskMusic.setFilePath(widget.taskMusicPath!);
+            await taskMusic.setLoopMode(LoopMode.one);
+            await taskMusic.play();
+          } catch (error) {
+            debugPrint('[Challenge] task music unavailable: $error');
+          }
+        }());
+      }
       ZenMode.deadline(deadline);
     }
     final offset = elapsed;
@@ -318,6 +339,7 @@ class _ChallengePageState extends State<ChallengePage>
     timer?.cancel();
     music.stop();
     music.dispose();
+    taskMusic.dispose();
     breath.dispose();
     super.dispose();
   }
@@ -357,6 +379,15 @@ class _ChallengePageState extends State<ChallengePage>
     }
 
     final remaining = before ? phraseTime - elapsed : total - elapsed;
+    if (practiceStarted && !before && !finished && !widget.encouragement) {
+      final path = widget.backgroundPath;
+      final ImageProvider? image = path != null
+          ? FileImage(File(path))
+          : kDebugMode && Platform.isLinux && widget.previewBackground
+          ? const AssetImage('assets/bg_test.jpg')
+          : null;
+      if (image != null) return _imageTimer(image, remaining, running);
+    }
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -508,6 +539,119 @@ class _ChallengePageState extends State<ChallengePage>
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _imageTimer(ImageProvider image, int remaining, bool running) {
+    final time =
+        '${(remaining ~/ 60).toString().padLeft(2, '0')}:${(remaining % 60).toString().padLeft(2, '0')}';
+    return Scaffold(
+      backgroundColor: _ink,
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        title: Text('Day ${widget.day} of 90'),
+        centerTitle: true,
+        backgroundColor: Colors.transparent,
+        foregroundColor: Colors.white,
+        elevation: 0,
+      ),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image(
+            image: image,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+          ),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Colors.black38, Colors.transparent],
+                stops: [0, .2],
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(40),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: const Color(0x80305953),
+                        border: Border.all(color: Colors.white38),
+                        borderRadius: BorderRadius.circular(40),
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.only(left: 6),
+                              child: Text(
+                                time,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: toggle,
+                            tooltip: running ? 'Pause' : 'Resume',
+                            color: Colors.white,
+                            icon: Icon(
+                              running
+                                  ? Icons.pause_rounded
+                                  : Icons.play_arrow_rounded,
+                            ),
+                          ),
+                          if (widget.taskMusicPath?.isNotEmpty == true)
+                            IconButton(
+                              onPressed: () async {
+                                if (taskMusic.playing) {
+                                  await taskMusic.pause();
+                                } else {
+                                  await taskMusic.play();
+                                }
+                                if (mounted) setState(() => muted = !muted);
+                              },
+                              tooltip: muted ? 'Play music' : 'Pause music',
+                              color: Colors.white,
+                              icon: Icon(
+                                muted
+                                    ? Icons.volume_off_rounded
+                                    : Icons.volume_up_rounded,
+                              ),
+                            ),
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: IconButton(
+                                onPressed: restartTimer,
+                                tooltip: 'Restart timer',
+                                color: Colors.white,
+                                icon: const Icon(Icons.restart_alt_rounded),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
