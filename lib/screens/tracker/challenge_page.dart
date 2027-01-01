@@ -70,6 +70,11 @@ class _ChallengePageState extends State<ChallengePage>
         if (mounted && !(timer?.isActive ?? false)) start();
       });
     }
+    if (!widget.encouragement && widget.initialPracticeStarted && end == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !(timer?.isActive ?? false)) start();
+      });
+    }
   }
 
   @override
@@ -222,6 +227,37 @@ class _ChallengePageState extends State<ChallengePage>
     }
   });
 
+  Future<void> restartTimer() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Restart timer?'),
+        content: const Text('Your current timer progress will be cleared.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Restart'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    timer?.cancel();
+    deadline = null;
+    practiceStarted = false;
+    notifications.clear();
+    ZenMode.deadline(null);
+    ZenMode.configure(const []);
+    widget.onDeadline?.call(null);
+    widget.onProgress?.call(0, false);
+    setState(() => elapsed = 0);
+    if (widget.encouragement) start();
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -272,6 +308,7 @@ class _ChallengePageState extends State<ChallengePage>
     final remaining = before ? phraseTime - elapsed : total - elapsed;
 
     return Scaffold(
+      backgroundColor: Colors.white,
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         title: Text('Day ${widget.day} of 90'),
@@ -281,115 +318,126 @@ class _ChallengePageState extends State<ChallengePage>
         foregroundColor: _ink,
         elevation: 0,
       ),
-      body: AnimatedContainer(
-        duration: const Duration(seconds: 3),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [_tints[index % _tints.length], Colors.white],
+      body: SizedBox.expand(
+        child: AnimatedContainer(
+          duration: const Duration(seconds: 3),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [_tints[index % _tints.length], Colors.white],
+            ),
           ),
-        ),
-        child: SafeArea(
-          child: Column(
-            children: [
-              Expanded(
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    ScaleTransition(
-                      scale: Tween(begin: 0.8, end: 1.15).animate(
-                        CurvedAnimation(
-                          parent: breath,
-                          curve: Curves.easeInOut,
-                        ),
-                      ),
-                      child: Container(
-                        width: 320,
-                        height: 320,
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: RadialGradient(
-                            colors: [Colors.white, Color(0x00ffffff)],
-                          ),
-                        ),
-                      ),
-                    ),
-                    Positioned.fill(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 16,
-                        ),
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 500),
-                          child: content,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (started && !finished && !waitingForTask)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          child: SafeArea(
+            child: Column(
+              children: [
+                Expanded(
+                  child: Stack(
+                    alignment: Alignment.center,
                     children: [
-                      _tile(
-                        child: Text(
-                          '${(remaining ~/ 60).toString().padLeft(2, '0')}:${(remaining % 60).toString().padLeft(2, '0')}',
-                          style: const TextStyle(
-                            color: _muted,
-                            fontSize: 14,
-                            fontFeatures: [FontFeature.tabularFigures()],
+                      ScaleTransition(
+                        scale: Tween(begin: 0.8, end: 1.15).animate(
+                          CurvedAnimation(
+                            parent: breath,
+                            curve: Curves.easeInOut,
+                          ),
+                        ),
+                        child: Container(
+                          width: 320,
+                          height: 320,
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: RadialGradient(
+                              colors: [Colors.white, Color(0x00ffffff)],
+                            ),
                           ),
                         ),
                       ),
-                      _tile(
-                        onTap: toggle,
-                        child: Icon(
-                          running
-                              ? Icons.pause_rounded
-                              : Icons.play_arrow_rounded,
-                          color: _muted,
-                          size: 20,
-                          semanticLabel: running ? 'Pause' : 'Resume',
+                      Positioned.fill(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                            vertical: 16,
+                          ),
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 500),
+                            child: content,
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
-              if (waitingForTask && ZenMode.supported) const ZenMode(),
-              if (waitingForTask)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 28),
-                  child: FilledButton(
-                    onPressed: toggle,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _ink,
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size(180, 56),
-                      shape: const StadiumBorder(),
+                if (started && !finished && !waitingForTask)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        _tile(
+                          child: Text(
+                            '${(remaining ~/ 60).toString().padLeft(2, '0')}:${(remaining % 60).toString().padLeft(2, '0')}',
+                            style: const TextStyle(
+                              color: _muted,
+                              fontSize: 14,
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ),
+                        _tile(
+                          onTap: toggle,
+                          child: Icon(
+                            running
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                            color: _muted,
+                            size: 20,
+                            semanticLabel: running ? 'Pause' : 'Resume',
+                          ),
+                        ),
+                        _tile(
+                          onTap: restartTimer,
+                          child: const Icon(
+                            Icons.restart_alt_rounded,
+                            color: _muted,
+                            size: 20,
+                            semanticLabel: 'Restart timer',
+                          ),
+                        ),
+                      ],
                     ),
-                    child: const Text('Start task'),
                   ),
-                )
-              else if (!started && !finished)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 28),
-                  child: FilledButton(
-                    onPressed: toggle,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _ink,
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size(180, 56),
-                      shape: const StadiumBorder(),
+                if (waitingForTask && ZenMode.supported) const ZenMode(),
+                if (waitingForTask)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 28),
+                    child: FilledButton(
+                      onPressed: toggle,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: _ink,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(180, 56),
+                        shape: const StadiumBorder(),
+                      ),
+                      child: const Text('Start task'),
                     ),
-                    child: const Text('Begin'),
+                  )
+                else if (!started && !finished)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 28),
+                    child: FilledButton(
+                      onPressed: toggle,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: _ink,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(180, 56),
+                        shape: const StadiumBorder(),
+                      ),
+                      child: const Text('Begin'),
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

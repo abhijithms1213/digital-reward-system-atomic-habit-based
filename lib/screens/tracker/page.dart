@@ -267,12 +267,27 @@ class _TrackerPageState extends State<TrackerPage> {
           if (end == null) {
             updated.remove('taskEnd');
             updated.remove('taskRush');
+            updated.remove('challengeState');
           } else {
             updated['taskEnd'] = end.millisecondsSinceEpoch;
             updated['taskRush'] = RushMode.enabled.value;
           }
           await store.box.put(id, updated);
         }
+
+        Future<void> saveProgress(int elapsed, bool practiceStarted) async {
+          final current = store.box.get(id);
+          if (current == null) return;
+          await store.box.put(id, {
+            ...current,
+            'challengeState': {
+              'elapsed': elapsed,
+              'practiceStarted': practiceStarted,
+            },
+          });
+        }
+
+        final savedState = row['challengeState'] as Map?;
 
         final finished = await Navigator.of(context).push<bool>(
           MaterialPageRoute(
@@ -287,10 +302,16 @@ class _TrackerPageState extends State<TrackerPage> {
                   ? DateTime.fromMillisecondsSinceEpoch(row['taskEnd'])
                   : null,
               onDeadline: (end) => save(() => saveTask(end)),
+              initialElapsed: (savedState?['elapsed'] as num?)?.toInt() ?? 0,
+              initialPracticeStarted: savedState?['practiceStarted'] == true,
+              onProgress: (elapsed, practiceStarted) =>
+                  saveProgress(elapsed, practiceStarted),
             ),
           ),
         );
-        if (mounted && store.box.get(id)?['taskEnd'] != null) {
+        if (mounted &&
+            finished == true &&
+            store.box.get(id)?['taskEnd'] != null) {
           await save(() => saveTask(null));
         }
         if (!mounted || finished != true) return;
