@@ -300,6 +300,8 @@ class _ChallengePageState extends State<ChallengePage>
       notifications.clear();
     }
     timer?.cancel();
+    music.stop();
+    music.dispose();
     breath.dispose();
     super.dispose();
   }
