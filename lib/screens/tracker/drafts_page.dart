@@ -13,11 +13,23 @@ class DraftsPage extends StatefulWidget {
 
 class _DraftsPageState extends State<DraftsPage> {
   Future<void> resume(int id) async {
-    await Navigator.of(context).push<bool>(
+    final result = await Navigator.of(context).push<String>(
       MaterialPageRoute(
         builder: (_) => AddHabitPage(store: widget.store, draftId: id),
       ),
     );
+    if (result == 'completed' && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Draft completed and habit added')),
+      );
+      Navigator.pop(context, 'completed');
+      return;
+    }
+    if (result == 'draft' && mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Draft saved')));
+    }
     if (mounted) setState(() {});
   }
 

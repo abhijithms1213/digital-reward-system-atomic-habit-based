@@ -105,13 +105,22 @@ class _TrackerPageState extends State<TrackerPage> {
     int? draftId,
     int? editId,
   }) async {
-    await Navigator.of(context).push<bool>(
+    final result = await Navigator.of(context).push<String>(
       MaterialPageRoute(
         builder: (_) =>
             AddHabitPage(store: store, draftId: draftId, editId: editId),
       ),
     );
     if (mounted) setState(() {});
+    if (mounted && result == 'draft') {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Habit saved as draft')));
+    } else if (mounted && result == 'completed') {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Habit added successfully')));
+    }
     if (Get.isRegistered<LottieController>()) {
       await Get.find<LottieController>().reloadCustomCategories();
     }

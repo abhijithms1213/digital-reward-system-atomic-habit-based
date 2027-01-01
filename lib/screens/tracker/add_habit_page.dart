@@ -194,7 +194,7 @@ class _AddHabitPageState extends State<AddHabitPage> {
         'reminder': reminder,
         'reminderMinutes': reminderMinutes,
       }, id: widget.draftId);
-      if (mounted) Navigator.pop(context, true);
+      if (mounted) Navigator.pop(context, 'draft');
     } catch (_) {
       if (mounted) {
         setState(() => error = 'Could not save your draft. Please try again.');
@@ -295,7 +295,7 @@ class _AddHabitPageState extends State<AddHabitPage> {
           'reminderMinutes': reminder ? reminderMinutes : null,
         },
       );
-      if (mounted) Navigator.pop(context, true);
+      if (mounted) Navigator.pop(context, 'completed');
     } catch (_) {
       if (mounted) {
         setState(
