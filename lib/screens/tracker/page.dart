@@ -806,6 +806,54 @@ class _TrackerPageState extends State<TrackerPage> {
     if (mounted) await openReward(store, id);
   }
 
+  Future<void> resetHabitState(HabitStore store, int id, String name) async {
+    final row = store.box.get(id);
+    if (row == null) return;
+    final hasState =
+        row['challengeState'] != null ||
+        row['taskEnd'] != null ||
+        store.isDoneToday(row['mode']);
+    if (!hasState) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('There is no habit state to reset.')),
+      );
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Reset habit state?'),
+        content: Text(
+          'Clear today’s progress and restart $name from the beginning?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Reset'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await store.check(id, DateTime.now(), false);
+    await store.box.put(id, {
+      ...store.box.get(id)!,
+      'challengeState': null,
+      'taskEnd': null,
+      'taskRush': null,
+    });
+    if (mounted) {
+      setState(() {});
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Habit state reset.')));
+    }
+  }
+
   Widget tracker(HabitStore store) {
     if (widget.mode != null) return focusedTracker(store);
 
@@ -980,39 +1028,46 @@ class _TrackerPageState extends State<TrackerPage> {
                                   ],
                                 ),
                               ),
-                              Semantics(
-                                label: 'Done $name',
-                                onTap: () => gotoHabit(store, id, name),
-                                excludeSemantics: true,
-                                button: true,
-                                child: Tooltip(
-                                  message: 'Open reward for $name',
-                                  child: FilledButton(
-                                    style: FilledButton.styleFrom(
-                                      backgroundColor: done
-                                          ? green
-                                          : const Color(0xffeef5f1),
-                                      foregroundColor: done
-                                          ? Colors.white
-                                          : const Color(0xff318562),
-                                      minimumSize: const Size(48, 52),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(16),
-                                      ),
-                                    ),
-                                    onPressed: () => gotoHabit(store, id, name),
-                                    child: const Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(Icons.arrow_right_alt, size: 24),
-                                        Text(
-                                          'Goto',
-                                          style: TextStyle(fontSize: 10),
+                              GestureDetector(
+                                onLongPress: () =>
+                                    resetHabitState(store, id, name),
+                                child: Semantics(
+                                  label: 'Done $name',
+                                  onTap: () => gotoHabit(store, id, name),
+                                  excludeSemantics: true,
+                                  button: true,
+                                  child: Tooltip(
+                                    message: 'Open reward for $name',
+                                    child: FilledButton(
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor: done
+                                            ? green
+                                            : const Color(0xffeef5f1),
+                                        foregroundColor: done
+                                            ? Colors.white
+                                            : const Color(0xff318562),
+                                        minimumSize: const Size(48, 52),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
                                         ),
-                                      ],
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            16,
+                                          ),
+                                        ),
+                                      ),
+                                      onPressed: () =>
+                                          gotoHabit(store, id, name),
+                                      child: const Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(Icons.arrow_right_alt, size: 24),
+                                          Text(
+                                            'Goto',
+                                            style: TextStyle(fontSize: 10),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
