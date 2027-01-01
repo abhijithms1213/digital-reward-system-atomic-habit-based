@@ -278,7 +278,7 @@ class _TrackerPageState extends State<TrackerPage> {
   }
 
   void showAbout() {
-    Get.toNamed('/about');
+    Get.toNamed('/settings');
   }
 
   @override

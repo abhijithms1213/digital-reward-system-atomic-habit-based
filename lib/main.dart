@@ -5,6 +5,7 @@ import 'screens/tracker/page.dart';
 import 'screens/info/page.dart';
 import 'screens/lottie/bindings.dart';
 import 'screens/lottie/page.dart';
+import 'screens/settings/page.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -39,6 +40,7 @@ class MyApp extends StatelessWidget {
         ),
         GetPage(name: '/tracker', page: () => const TrackerPage()),
         GetPage(name: '/about', page: () => const ScreenAbout()),
+        GetPage(name: '/settings', page: () => const SettingsPage()),
       ],
     );
   }
