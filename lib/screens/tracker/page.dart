@@ -278,19 +278,7 @@ class _TrackerPageState extends State<TrackerPage> {
   }
 
   void showAbout() {
-    showAboutDialog(
-      context: context,
-      applicationName: 'drewardsystem',
-      applicationVersion: '1.0.0',
-      applicationIcon: const Icon(
-        Icons.check_circle,
-        color: Color(0xff00b96b),
-        size: 36,
-      ),
-      children: const [
-        Text('Build better habits with short, focused daily routines.'),
-      ],
-    );
+    Get.toNamed('/about');
   }
 
   @override
