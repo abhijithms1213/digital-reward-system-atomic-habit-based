@@ -10,6 +10,7 @@ import 'reminders.dart';
 import 'drafts_page.dart';
 import 'challenge_page.dart';
 import 'rush_mode.dart';
+import 'zen_mode.dart';
 
 class TrackerPage extends StatefulWidget {
   const TrackerPage({super.key, this.store, this.mode});
@@ -34,6 +35,26 @@ class _TrackerPageState extends State<TrackerPage> {
     super.initState();
     lifecycle = AppLifecycleListener(onResume: refresh);
     scheduleRefresh();
+    if (widget.mode == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        final HabitStore store;
+        try {
+          store = await database;
+        } catch (_) {
+          return; // The home page provides a retry action.
+        }
+        if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+        for (final id in store.habitIds) {
+          final row = store.box.get(id)!;
+          if (row['taskEnd'] is int && row['challenge'] is Map) {
+            RushMode.enabled.value = row['taskRush'] == true;
+            await openReward(store, id);
+            break;
+          }
+        }
+      });
+    }
   }
 
   void scheduleRefresh() {
@@ -252,12 +273,36 @@ class _TrackerPageState extends State<TrackerPage> {
     if (row['challenge'] case final Map plan) {
       final count = (row['days'] as List).length;
       if (count < 90 && !store.isDoneToday(row['mode'])) {
+        Future<void> saveTask(DateTime? end) async {
+          final current = store.box.get(id);
+          if (current == null) return;
+          final updated = Map.of(current);
+          if (end == null) {
+            updated.remove('taskEnd');
+            updated.remove('taskRush');
+          } else {
+            updated['taskEnd'] = end.millisecondsSinceEpoch;
+            updated['taskRush'] = RushMode.enabled.value;
+          }
+          await store.box.put(id, updated);
+        }
+
         final finished = await Navigator.of(context).push<bool>(
           MaterialPageRoute(
-            builder: (_) =>
-                ChallengePage(name: row['name'], plan: plan, day: count + 1),
+            builder: (_) => ChallengePage(
+              name: row['name'],
+              plan: plan,
+              day: count + 1,
+              restoredEnd: row['taskEnd'] is int
+                  ? DateTime.fromMillisecondsSinceEpoch(row['taskEnd'])
+                  : null,
+              onDeadline: (end) => save(() => saveTask(end)),
+            ),
           ),
         );
+        if (mounted && store.box.get(id)?['taskEnd'] != null) {
+          await save(() => saveTask(null));
+        }
         if (!mounted || finished != true) return;
       }
     }
@@ -337,6 +382,7 @@ class _TrackerPageState extends State<TrackerPage> {
                 '$completed of ${ids.length} today',
                 style: const TextStyle(color: Colors.black54),
               ),
+              if (ZenMode.supported) const ZenMode(),
               const Chip(
                 avatar: Icon(Icons.grid_view_rounded, size: 16),
                 label: Text('All habits'),
@@ -516,12 +562,12 @@ class _TrackerPageState extends State<TrackerPage> {
                                 width: 28,
                                 child: PopupMenuButton<String>(
                                   padding: EdgeInsets.zero,
-                                  onSelected: (action) => action == 'Rename'
+                                  onSelected: (action) => action == 'Edit'
                                       ? edit(store, id)
                                       : remove(store, id, name),
                                   itemBuilder: (_) => [
                                     for (final action in [
-                                      'Rename',
+                                      'Edit',
                                       if (row['mode'] == null ||
                                           row['custom'] == true)
                                         'Delete',

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'rush_mode.dart';
+import 'zen_mode.dart';
 import 'task_notifications.dart';
 
 const _ink = Color(0xff14332a);
@@ -23,11 +24,15 @@ class ChallengePage extends StatefulWidget {
     required this.plan,
     required this.day,
     this.encouragement = false,
+    this.restoredEnd,
+    this.onDeadline,
   });
   final String name;
   final Map plan;
   final int day;
   final bool encouragement;
+  final DateTime? restoredEnd;
+  final ValueChanged<DateTime?>? onDeadline;
 
   @override
   State<ChallengePage> createState() => _ChallengePageState();
@@ -42,11 +47,24 @@ class _ChallengePageState extends State<ChallengePage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final end = widget.restoredEnd;
+    if (end != null && !widget.encouragement) {
+      deadline = end;
+      notifications.prepare();
+      notifications.clear(force: true);
+      practiceStarted = true;
+      didChangeAppLifecycleState(AppLifecycleState.resumed);
+    }
+    if (widget.encouragement) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !(timer?.isActive ?? false)) start();
+      });
+    }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) notifications.clear();
+    if (state == AppLifecycleState.resumed) notifications.hideCountdown();
     final end = deadline;
     if (end == null) return;
     if (state == AppLifecycleState.paused) {
@@ -61,32 +79,29 @@ class _ChallengePageState extends State<ChallengePage>
           start();
         } else {
           deadline = null;
+          ZenMode.deadline(null);
+          notifications.clear();
         }
       });
     }
   }
 
-  int get preparation => RushMode.enabled.value ? 30 : 120;
   int elapsed = 0;
   Timer? timer;
   bool practiceStarted = false;
-  int get duration => RushMode.enabled.value ? 60 : (_minutes * 60);
+  int get duration => RushMode.enabled.value ? 60 : _seconds('minutes', 300);
   int get phraseTime => RushMode.enabled.value
       ? 30
-      : _readMinutes(
-              widget.encouragement ? 'encouragementMinutes' : 'cravingMinutes',
-            ) *
-            60;
+      : _seconds(
+          widget.encouragement ? 'encouragementMinutes' : 'cravingMinutes',
+          60,
+        );
   int get total => phraseTime + (widget.encouragement ? 0 : duration);
 
-  int get _minutes {
-    final value = widget.plan['minutes'];
-    return value is num ? value.toInt() : int.tryParse('$value') ?? 5;
-  }
-
-  int _readMinutes(String key) {
-    final value = widget.plan[key];
-    return value is num ? value.toInt() : int.tryParse('$value') ?? 1;
+  int _seconds(String key, int fallback) {
+    final minutes = num.tryParse('${widget.plan[key]}');
+    if (minutes == null || !minutes.isFinite || minutes < .5) return fallback;
+    return (minutes * 60).round();
   }
 
   List<String> get _phrases {
@@ -148,7 +163,12 @@ class _ChallengePageState extends State<ChallengePage>
     if (!widget.encouragement && elapsed >= phraseTime) {
       if (!practiceStarted) notifications.prepare();
       practiceStarted = true;
-      deadline ??= DateTime.now().add(Duration(seconds: total - elapsed));
+      if (deadline == null) {
+        deadline = DateTime.now().add(Duration(seconds: total - elapsed));
+        widget.onDeadline?.call(deadline);
+      }
+      notifications.schedule(widget.name, deadline!);
+      ZenMode.deadline(deadline);
     }
     final offset = elapsed;
     timer = Timer.periodic(const Duration(seconds: 1), (t) {
@@ -161,7 +181,15 @@ class _ChallengePageState extends State<ChallengePage>
       if (elapsed >= total) {
         t.cancel();
         deadline = null;
-        if (practiceStarted) notifications.finished(widget.name);
+        if (practiceStarted) {
+          ZenMode.deadline(null);
+          if (WidgetsBinding.instance.lifecycleState ==
+              AppLifecycleState.resumed) {
+            notifications.clear();
+          } else {
+            notifications.finished(widget.name);
+          }
+        }
       }
     });
   }
@@ -169,6 +197,8 @@ class _ChallengePageState extends State<ChallengePage>
   void toggle() => setState(() {
     if (timer?.isActive ?? false) {
       timer!.cancel();
+      if (practiceStarted) widget.onDeadline?.call(null);
+      if (practiceStarted) ZenMode.deadline(null);
       deadline = null;
       notifications.clear();
     } else {
@@ -179,7 +209,10 @@ class _ChallengePageState extends State<ChallengePage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    notifications.clear();
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.detached) {
+      if (practiceStarted) ZenMode.deadline(null);
+      notifications.clear();
+    }
     timer?.cancel();
     breath.dispose();
     super.dispose();
@@ -310,6 +343,7 @@ class _ChallengePageState extends State<ChallengePage>
                     ],
                   ),
                 ),
+              if (waitingForTask && ZenMode.supported) const ZenMode(),
               if (waitingForTask)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 28),
@@ -367,14 +401,13 @@ class _ChallengePageState extends State<ChallengePage>
 
   Widget _intro() {
     final goal = widget.plan['goal']?.toString().trim() ?? '';
+    final prompt = goal.isNotEmpty ? goal : 'Encourage yourself';
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         _Words(widget.name, size: 40),
-        if (goal.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          _Words(goal, size: 19, color: _muted, delay: 700),
-        ],
+        const SizedBox(height: 16),
+        _Words(prompt, size: 19, color: _muted, delay: 700),
       ],
     );
   }

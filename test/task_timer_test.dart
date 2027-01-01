@@ -1,8 +1,83 @@
 import 'package:drewardsystem/screens/tracker/challenge_page.dart';
+import 'package:drewardsystem/screens/tracker/page.dart';
+import 'package:drewardsystem/screens/tracker/store.dart';
+import 'package:hive/hive.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('Zen restriction follows only running practice', (tester) async {
+    const channel = MethodChannel('habit/zen');
+    final calls = <Object?>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'deadline') calls.add(call.arguments);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: ChallengePage(
+          name: 'Read',
+          day: 1,
+          plan: {
+            'minutes': 1,
+            'affirmations': ['Ready'],
+          },
+        ),
+      ),
+    );
+    await tester.tap(find.text('Begin'));
+    await tester.pump(const Duration(minutes: 1));
+    expect(calls, isEmpty);
+    await tester.tap(find.text('Start task'));
+    await tester.pump();
+    expect(calls.single, isA<int>());
+    await tester.tap(find.byIcon(Icons.pause_rounded));
+    await tester.pump();
+    expect(calls.last, isNull);
+    await tester.tap(find.byIcon(Icons.play_arrow_rounded));
+    await tester.pump();
+    expect(calls.last, isA<int>());
+    await tester.pump(const Duration(minutes: 1));
+    expect(calls.last, isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+  for (final expired in [false, true]) {
+    testWidgets('Cold start restores practice, expired=$expired', (
+      tester,
+    ) async {
+      final box = await Hive.openBox<Map>('restore', bytes: Uint8List(0));
+      addTearDown(box.close);
+      final store = HabitStore(box);
+      await store.addCustom(
+        'Read',
+        'reading',
+        settings: {
+          'challenge': {
+            'minutes': 5,
+            'affirmations': ['Ready'],
+          },
+          'taskEnd': DateTime.now()
+              .add(Duration(seconds: expired ? -10 : 45))
+              .millisecondsSinceEpoch,
+        },
+      );
+      await tester.pumpWidget(MaterialApp(home: TrackerPage(store: store)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Begin'), findsNothing);
+      expect(
+        find.text(expired ? 'Continue to reward' : '00:45'),
+        findsOneWidget,
+      );
+      await tester.pageBack();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(box.values.single['taskEnd'], isNull);
+    });
+  }
   testWidgets('Only a started task counts down through minimization', (
     tester,
   ) async {
