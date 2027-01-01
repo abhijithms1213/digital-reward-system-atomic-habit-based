@@ -13,6 +13,7 @@ import 'add_habit_page.dart';
 import 'habit_style.dart';
 import 'drafts_page.dart';
 import 'review.dart';
+import 'benefits.dart';
 import '../settings/page.dart';
 import 'challenge_page.dart';
 import 'rush_mode.dart';
@@ -836,7 +837,7 @@ class _TrackerPageState extends State<TrackerPage> {
                     return const Center(child: CircularProgressIndicator());
                   }
                   if (navIndex == 1) {
-                    return const Center(child: Text('Benefits'));
+                    return BenefitsPage(store: snapshot.requireData);
                   }
                   return tracker(snapshot.requireData);
                 },
@@ -1198,13 +1199,7 @@ class _TrackerPageState extends State<TrackerPage> {
                           'night' => Icons.nightlight_round,
                           _ => Icons.emoji_events_rounded,
                         };
-                    var streak = 0;
-                    var date = today;
-                    if (!done) date = DateUtils.addDaysToDate(date, -1);
-                    while (checked.contains(HabitStore.dayKey(date))) {
-                      streak++;
-                      date = DateUtils.addDaysToDate(date, -1);
-                    }
+                    final streak = HabitStore.streak(checked, today);
                     return Container(
                       key: ValueKey(id),
                       margin: const EdgeInsets.only(bottom: 16),

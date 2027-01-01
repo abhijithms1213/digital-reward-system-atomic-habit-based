@@ -7,6 +7,18 @@ import 'reminders.dart';
 
 class HabitStore {
   HabitStore(this.box);
+  static int streak(Set<String> days, DateTime today) {
+    var date = DateTime(today.year, today.month, today.day);
+    DateTime previous() => DateTime(date.year, date.month, date.day - 1);
+    if (!days.contains(dayKey(date))) date = previous();
+    var count = 0;
+    while (days.contains(dayKey(date))) {
+      count++;
+      date = previous();
+    }
+    return count;
+  }
+
   final Box<Map> box;
 
   List<int> get habitIds => box.keys
