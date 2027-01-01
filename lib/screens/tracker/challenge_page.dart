@@ -79,7 +79,7 @@ class _ChallengePageState extends State<ChallengePage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) notifications.hideCountdown();
+    if (state == AppLifecycleState.resumed) notifications.clear();
     final end = deadline;
     if (end == null) return;
     if (state == AppLifecycleState.paused) {
@@ -260,6 +260,7 @@ class _ChallengePageState extends State<ChallengePage>
 
   @override
   void dispose() {
+    widget.onProgress?.call(elapsed, practiceStarted);
     WidgetsBinding.instance.removeObserver(this);
     if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.detached) {
       if (practiceStarted) ZenMode.deadline(null);

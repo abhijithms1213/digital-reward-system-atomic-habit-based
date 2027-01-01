@@ -86,12 +86,14 @@ class TaskNotifications {
         'Task in progress',
         NotificationDetails(
           android: AndroidNotificationDetails(
-            'task_countdown',
+            'task_countdown_visible',
             'Task countdown',
-            importance: Importance.low,
+            importance: Importance.high,
+            priority: Priority.high,
             ongoing: true,
             autoCancel: false,
-            silent: true,
+            onlyAlertOnce: true,
+            ticker: 'Task timer is running',
             usesChronometer: true,
             chronometerCountDown: true,
             when: end.millisecondsSinceEpoch,

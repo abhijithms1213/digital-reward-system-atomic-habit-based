@@ -260,7 +260,9 @@ class _TrackerPageState extends State<TrackerPage> {
     if (row['challenge'] case final Map plan) {
       final count = (row['days'] as List).length;
       if (count < 90 && !store.isDoneToday(row['mode'])) {
+        Future<void> progressWrite = Future.value();
         Future<void> saveTask(DateTime? end) async {
+          await progressWrite;
           final current = store.box.get(id);
           if (current == null) return;
           final updated = Map.of(current);
@@ -276,15 +278,18 @@ class _TrackerPageState extends State<TrackerPage> {
         }
 
         Future<void> saveProgress(int elapsed, bool practiceStarted) async {
-          final current = store.box.get(id);
-          if (current == null) return;
-          await store.box.put(id, {
-            ...current,
-            'challengeState': {
-              'elapsed': elapsed,
-              'practiceStarted': practiceStarted,
-            },
+          progressWrite = progressWrite.then((_) async {
+            final current = store.box.get(id);
+            if (current == null) return;
+            await store.box.put(id, {
+              ...current,
+              'challengeState': {
+                'elapsed': elapsed,
+                'practiceStarted': practiceStarted,
+              },
+            });
           });
+          await progressWrite;
         }
 
         final savedState = row['challengeState'] as Map?;
