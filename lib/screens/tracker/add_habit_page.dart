@@ -35,6 +35,7 @@ class _AddHabitPageState extends State<AddHabitPage> {
     'What feels good about it?',
     'Set your daily timer',
     'Words of encouragement',
+    'Habit stacking',
   ];
   bool challenge = false;
   String preset = '';
@@ -53,6 +54,7 @@ class _AddHabitPageState extends State<AddHabitPage> {
           1,
           if (guided) ...[7, 8, 9],
           3,
+          10,
           4,
         ]
       : [
@@ -61,6 +63,7 @@ class _AddHabitPageState extends State<AddHabitPage> {
           if (!guided) 1,
           2,
           3,
+          10,
           4,
         ];
   int get position => flow.indexOf(step);
@@ -76,6 +79,7 @@ class _AddHabitPageState extends State<AddHabitPage> {
   };
   final name = TextEditingController();
   final target = TextEditingController(text: '2');
+  final stacking = TextEditingController();
   final affirmationInput = TextEditingController();
   final encouragementInput = TextEditingController();
   final scroll = ScrollController();
@@ -102,6 +106,7 @@ class _AddHabitPageState extends State<AddHabitPage> {
   void dispose() {
     name.dispose();
     target.dispose();
+    stacking.dispose();
     affirmationInput.dispose();
     encouragementInput.dispose();
     scroll.dispose();
@@ -125,6 +130,7 @@ class _AddHabitPageState extends State<AddHabitPage> {
             'challenge': row['challenge'] is Map,
             'plan': row['challenge'],
             'reward': row['baseMode'],
+            'stacking': row['habitStacking'],
             'icon': row['icon'],
             'color': row['color'],
             'repeat': row['repeat'],
@@ -138,7 +144,9 @@ class _AddHabitPageState extends State<AddHabitPage> {
         ? 1
         : ((data['step'] as int?) ?? 0).clamp(0, titles.length - 1);
     name.text = data['name'] as String? ?? '';
+    goal = row['goal'] as String? ?? '';
     target.text = data['target'] as String? ?? '2';
+    stacking.text = data['stacking'] as String? ?? '';
     direction = data['direction'] as String? ?? 'build';
     challenge = data['challenge'] == true;
     if (data['plan'] case final Map saved) {
@@ -191,6 +199,7 @@ class _AddHabitPageState extends State<AddHabitPage> {
         'repeat': repeat,
         'categories': categories.toList(),
         'reward': reward,
+        'stacking': stacking.text.trim(),
         'reminder': reminder,
         'reminderMinutes': reminderMinutes,
       }, id: widget.draftId);
@@ -270,6 +279,7 @@ class _AddHabitPageState extends State<AddHabitPage> {
         existingId: widget.editId,
         settings: {
           'kind': 'tick',
+          'goal': goal.trim(),
           if (guided)
             'challenge': {
               ...plan,
@@ -293,9 +303,15 @@ class _AddHabitPageState extends State<AddHabitPage> {
           'unit': 'times',
           'categories': categories.toList(),
           'reminderMinutes': reminder ? reminderMinutes : null,
+          'habitStacking': stacking.text.trim(),
         },
       );
-      if (mounted) Navigator.pop(context, 'completed');
+      if (mounted) {
+        Navigator.pop(
+          context,
+          guided && widget.editId == null ? 'challenge' : 'completed',
+        );
+      }
     } catch (_) {
       if (mounted) {
         setState(
@@ -334,9 +350,9 @@ class _AddHabitPageState extends State<AddHabitPage> {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: step == 0 && !saving,
+      canPop: position <= 0 && !saving,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !saving && step > 0) move(flow[position - 1]);
+        if (!didPop && !saving && position > 0) move(flow[position - 1]);
       },
       child: Scaffold(
         backgroundColor: const Color(0xfffbfcfb),
@@ -349,7 +365,7 @@ class _AddHabitPageState extends State<AddHabitPage> {
             onPressed: saving
                 ? null
                 : () {
-                    if (step > 0) {
+                    if (position > 0) {
                       move(flow[position - 1]);
                     } else {
                       Navigator.pop(context);
@@ -462,6 +478,7 @@ class _AddHabitPageState extends State<AddHabitPage> {
                         1 => nameStep(),
                         2 => trackingStep(),
                         3 => rewardStep(),
+                        10 => stackingStep(),
                         _ => reminderStep(),
                       },
                     ],
@@ -956,6 +973,23 @@ class _AddHabitPageState extends State<AddHabitPage> {
             onSelected: () => setState(() => reward = item.modeName),
           ),
       ],
+    ),
+  ];
+
+  List<Widget> stackingStep() => [
+    const Text(
+      'Attach this habit to something you already do every day.',
+      style: TextStyle(color: Colors.black54, height: 1.5),
+    ),
+    const SizedBox(height: 16),
+    TextField(
+      controller: stacking,
+      maxLength: 120,
+      decoration: const InputDecoration(
+        labelText: 'Habit stacking (Recommended)',
+        hintText: 'After morning tea, I will do this habit',
+        border: UnderlineInputBorder(),
+      ),
     ),
   ];
 

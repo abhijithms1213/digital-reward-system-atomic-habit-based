@@ -792,6 +792,16 @@ class _ChallengePageState extends State<ChallengePage>
         ),
         const SizedBox(height: 24),
         _Words('Day ${widget.day} is yours.', delay: 300),
+        if (widget.encouragement &&
+            (widget.plan['goal']?.toString().trim().isNotEmpty ?? false)) ...[
+          const SizedBox(height: 12),
+          _Words(
+            'Day ${widget.day} towards ${widget.plan['goal']}',
+            size: 20,
+            color: _muted,
+            delay: 500,
+          ),
+        ],
         const SizedBox(height: 32),
         FilledButton(
           onPressed: () =>

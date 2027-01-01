@@ -18,6 +18,10 @@ class _DraftsPageState extends State<DraftsPage> {
         builder: (_) => AddHabitPage(store: widget.store, draftId: id),
       ),
     );
+    if (result == 'challenge' && mounted) {
+      Navigator.pop(context, result);
+      return;
+    }
     if (result == 'completed' && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Draft completed and habit added')),

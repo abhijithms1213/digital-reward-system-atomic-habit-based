@@ -12,6 +12,7 @@ import 'store.dart';
 import 'add_habit_page.dart';
 import 'habit_style.dart';
 import 'drafts_page.dart';
+import 'review.dart';
 import 'challenge_page.dart';
 import 'rush_mode.dart';
 import 'zen_mode.dart';
@@ -31,6 +32,7 @@ class _TrackerPageState extends State<TrackerPage> {
       : Future.value(widget.store);
   DateTime? week;
   bool monthView = false;
+  int navIndex = 0;
   Timer? midnight;
   late final AppLifecycleListener lifecycle;
 
@@ -112,7 +114,9 @@ class _TrackerPageState extends State<TrackerPage> {
       ),
     );
     if (mounted) setState(() {});
-    if (mounted && result == 'draft') {
+    if (mounted && result == 'challenge') {
+      await ensureReview(store);
+    } else if (mounted && result == 'draft') {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Habit saved as draft')));
@@ -126,10 +130,55 @@ class _TrackerPageState extends State<TrackerPage> {
     }
   }
 
+  Future<void> ensureReview(HabitStore store) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (store.habitIds.any((id) => store.box.get(id)?['mode'] == reviewMode)) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Habit added successfully')),
+      );
+      return;
+    }
+    const times = [540, 1260];
+    await store.box.add({
+      'mode': reviewMode,
+      'name': 'Review your habits',
+      'days': <String>[],
+      'times': times,
+      'seconds': 30,
+      'target': 2,
+      'kind': 'review',
+      'color': 0xffb78617,
+    });
+    if (!mounted) return;
+    setState(() {});
+    messenger.showSnackBar(
+      const SnackBar(
+        backgroundColor: Color(0xffffd166),
+        content: Text(
+          'Habit added! We also created “Review your habits” for two daily check-ins.',
+          style: TextStyle(color: Colors.black87),
+        ),
+      ),
+    );
+    final ok = await scheduleReviews(times);
+    if (!ok && mounted) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Could not schedule reminders. Check notification permissions and save review settings again.',
+          ),
+        ),
+      );
+    }
+  }
+
   Future<void> edit(HabitStore store, [int? id]) async {
     if (id == null) {
       await openCreation(store);
       return;
+    }
+    if (store.box.get(id)?['mode'] == reviewMode) {
+      return reviewSettings(context, store, id);
     }
     await openCreation(store, editId: id);
   }
@@ -634,7 +683,7 @@ class _TrackerPageState extends State<TrackerPage> {
               ]
             : null,
       ),
-      floatingActionButton: widget.mode == null
+      floatingActionButton: widget.mode == null && navIndex == 0
           ? FutureBuilder<HabitStore>(
               future: database,
               builder: (context, snapshot) {
@@ -647,6 +696,32 @@ class _TrackerPageState extends State<TrackerPage> {
                   child: const Icon(Icons.add, size: 30),
                 );
               },
+            )
+          : null,
+      bottomNavigationBar: widget.mode == null
+          ? NavigationBar(
+              selectedIndex: navIndex,
+              backgroundColor: const Color(0xfff8fbf9),
+              indicatorColor: const Color(0xffb9f2d4),
+              onDestinationSelected: (index) =>
+                  setState(() => navIndex = index),
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.check_circle_outline),
+                  selectedIcon: Icon(Icons.check_circle),
+                  label: 'Habits',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.auto_awesome_outlined),
+                  selectedIcon: Icon(Icons.auto_awesome),
+                  label: 'Benefits',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.settings_outlined),
+                  selectedIcon: Icon(Icons.settings),
+                  label: 'Settings',
+                ),
+              ],
             )
           : null,
       body: SafeArea(
@@ -663,6 +738,18 @@ class _TrackerPageState extends State<TrackerPage> {
             }
             if (!snapshot.hasData) {
               return const Center(child: CircularProgressIndicator());
+            }
+            if (navIndex == 1) {
+              return const Center(child: Text('Benefits'));
+            }
+            if (navIndex == 2) {
+              return Center(
+                child: FilledButton.icon(
+                  onPressed: () => Get.toNamed('/settings'),
+                  icon: Icon(Icons.settings_outlined),
+                  label: Text('Open settings'),
+                ),
+              );
             }
             return tracker(snapshot.requireData);
           },
@@ -786,6 +873,35 @@ class _TrackerPageState extends State<TrackerPage> {
 
   Future<void> gotoHabit(HabitStore store, int id, String name) async {
     final row = store.box.get(id);
+    if (row != null && row['mode'] == reviewMode) {
+      if (reviewsToday(row) >= 2) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Both reviews are complete for today.')),
+        );
+        return;
+      }
+      final finished = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => ReviewPage(store: store, id: id),
+        ),
+      );
+      if (finished != true || !mounted) return;
+      final count = reviewsToday(store.box.get(id)!) + 1;
+      if (count > 2) return;
+      await store.logAmount(id, DateTime.now(), count.toDouble());
+      if (!mounted) return;
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            count == 2
+                ? '2/2 · Daily review complete!'
+                : '1/2 · One more review today.',
+          ),
+        ),
+      );
+      return;
+    }
     final done =
         row != null &&
         (row['days'] as List? ?? const []).contains(
@@ -828,6 +944,7 @@ class _TrackerPageState extends State<TrackerPage> {
     final row = store.box.get(id);
     if (row == null) return;
     final hasState =
+        (row['mode'] == reviewMode && reviewsToday(row) > 0) ||
         row['challengeState'] != null ||
         row['taskEnd'] != null ||
         store.isDoneToday(row['mode']);
@@ -881,7 +998,13 @@ class _TrackerPageState extends State<TrackerPage> {
     final start = week ?? current;
     final days = List.generate(7, (i) => DateUtils.addDaysToDate(start, i));
     final dates = MaterialLocalizations.of(context);
-    final ids = store.habitIds;
+    final ids = [...store.habitIds]
+      ..sort((a, b) {
+        final aReview = store.box.get(a)?['mode'] == reviewMode;
+        final bReview = store.box.get(b)?['mode'] == reviewMode;
+        if (aReview == bReview) return 0;
+        return aReview ? -1 : 1;
+      });
     final completed = ids
         .where(
           (id) => store.box.get(id)!['days'].contains(HabitStore.dayKey(today)),
@@ -916,11 +1039,14 @@ class _TrackerPageState extends State<TrackerPage> {
               if (store.draftIds.isNotEmpty)
                 TextButton.icon(
                   onPressed: () async {
-                    await Navigator.of(context).push(
+                    final result = await Navigator.of(context).push<String>(
                       MaterialPageRoute(
                         builder: (_) => DraftsPage(store: store),
                       ),
                     );
+                    if (mounted && result == 'challenge') {
+                      await ensureReview(store);
+                    }
                     if (mounted) setState(() {});
                   },
                   icon: const Icon(Icons.edit_note_rounded, size: 18),
@@ -1127,7 +1253,9 @@ class _TrackerPageState extends State<TrackerPage> {
                             Align(
                               alignment: Alignment.centerLeft,
                               child: Text(
-                                habitSummary(row, checked, days),
+                                row['mode'] == reviewMode
+                                    ? '${reviewsToday(row)}/2 check-ins today · ${row['seconds']} sec'
+                                    : habitSummary(row, checked, days),
                                 style: const TextStyle(
                                   fontSize: 12,
                                   color: Colors.black54,
@@ -1193,7 +1321,9 @@ class _TrackerPageState extends State<TrackerPage> {
                                           materialTapTargetSize:
                                               MaterialTapTargetSize.shrinkWrap,
                                           visualDensity: VisualDensity.compact,
-                                          onChanged: day.isAfter(today)
+                                          onChanged:
+                                              row['mode'] == reviewMode ||
+                                                  day.isAfter(today)
                                               ? null
                                               : (value) => save(
                                                   () => store.check(
@@ -1227,50 +1357,6 @@ class _TrackerPageState extends State<TrackerPage> {
                     );
                   },
                 ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 90, 16),
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            spacing: 12,
-            runSpacing: 8,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 14,
-                ),
-                decoration: BoxDecoration(
-                  color: green.withValues(alpha: .1),
-                  borderRadius: BorderRadius.circular(30),
-                  border: Border.all(color: green.withValues(alpha: .3)),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.check_circle, color: green),
-                    SizedBox(width: 8),
-                    Text(
-                      'Habits',
-                      style: TextStyle(
-                        color: Color(0xff177849),
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                tooltip: 'Settings',
-                onPressed: showAbout,
-                style: IconButton.styleFrom(
-                  backgroundColor: green,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.all(14),
-                ),
-                icon: const Icon(Icons.settings_outlined),
-              ),
-            ],
-          ),
         ),
       ],
     );
