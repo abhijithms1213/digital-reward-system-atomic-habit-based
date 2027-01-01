@@ -130,7 +130,12 @@ class _TrackerPageState extends State<TrackerPage> {
     final selected = <String>{
       ...List<String>.from(row?['zenApps'] as List? ?? const []),
     };
-    final appsFuture = ZenMode.installedApps();
+    final appsFuture = () async {
+      final apps = await ZenMode.installedApps();
+      // Keep the loading state visible briefly so the transition is clear.
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      return apps;
+    }();
     final icons = <String, Future<Uint8List?>>{};
     var searchQuery = '';
     if (!mounted) return;
