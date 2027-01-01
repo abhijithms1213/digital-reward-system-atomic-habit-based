@@ -47,7 +47,7 @@ class TaskNotifications {
     });
   }
 
-  void show(String name, DateTime end) {
+  void schedule(String name, DateTime end) {
     _shown = true;
     _queue(() async {
       if (!_allowed || !_shown) return;
@@ -63,7 +63,24 @@ class TaskNotifications {
         await plugin.show(alert, name, message, details);
         return;
       }
-      await plugin.show(
+      await plugin.zonedSchedule(
+        alert,
+        name,
+        message,
+        tz.TZDateTime.from(end, tz.local),
+        details,
+        androidScheduleMode: exact
+            ? AndroidScheduleMode.exactAllowWhileIdle
+            : AndroidScheduleMode.inexactAllowWhileIdle,
+      );
+    });
+  }
+
+  void show(String name, DateTime end) {
+    _queue(() async {
+      final left = end.difference(DateTime.now()).inMilliseconds;
+      if (!_allowed || !_shown || left <= 0) return;
+      await reminders.plugin.show(
         countdown,
         name,
         'Task in progress',
@@ -82,21 +99,18 @@ class TaskNotifications {
           ),
         ),
       );
-      await plugin.zonedSchedule(
-        alert,
-        name,
-        message,
-        tz.TZDateTime.from(end, tz.local),
-        details,
-        androidScheduleMode: exact
-            ? AndroidScheduleMode.exactAllowWhileIdle
-            : AndroidScheduleMode.inexactAllowWhileIdle,
-      );
     });
   }
 
-  void clear() {
+  void hideCountdown() {
     if (!_shown) return;
+    _queue(() async {
+      if (_allowed) await reminders.plugin.cancel(countdown);
+    });
+  }
+
+  void clear({bool force = false}) {
+    if (!_shown && !force) return;
     _shown = false;
     _queue(() async {
       if (!_allowed) return;
