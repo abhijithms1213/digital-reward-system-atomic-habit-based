@@ -311,6 +311,26 @@ class _TrackerPageState extends State<TrackerPage> {
         : 'encouragementMusic';
     if (choice.startsWith('reset')) {
       if (row != null) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialog) => AlertDialog(
+            title: const Text('Reset music?'),
+            content: Text(
+              'Reset ${musicKey == 'affirmationMusic' ? 'affirmation' : 'encouragement'} music to the default?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialog, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialog, true),
+                child: const Text('Reset'),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true) return;
         await store.box.put(id, {
           ...row,
           '${musicKey}Path': null,
