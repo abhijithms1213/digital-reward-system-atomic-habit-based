@@ -128,6 +128,7 @@ class _TrackerPageState extends State<TrackerPage> {
     };
     final appsFuture = ZenMode.installedApps();
     final icons = <String, Future<Uint8List?>>{};
+    var searchQuery = '';
     if (!mounted) return;
     await showDialog<void>(
       context: context,
@@ -150,47 +151,78 @@ class _TrackerPageState extends State<TrackerPage> {
                   'Could not load apps. Close this dialog and reopen Zen settings to try again.',
                 );
               }
+              final query = searchQuery.trim().toLowerCase();
+              final filtered = query.isEmpty
+                  ? apps
+                  : apps.where((app) {
+                      return (app['label'] ?? '').toLowerCase().contains(
+                            query,
+                          ) ||
+                          (app['package'] ?? '').toLowerCase().contains(query);
+                    }).toList();
               return SizedBox(
                 width: 420,
                 height: MediaQuery.sizeOf(context).height * .55,
-                child: ListView.builder(
-                  itemCount: apps.length,
-                  itemBuilder: (_, index) {
-                    final app = apps[index];
-                    return CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(app['label']!),
-                      subtitle: Text(
-                        app['package']!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                child: Column(
+                  children: [
+                    TextField(
+                      autofocus: true,
+                      decoration: const InputDecoration(
+                        hintText: 'Search apps',
+                        prefixIcon: Icon(Icons.search),
+                        isDense: true,
                       ),
-                      secondary: SizedBox.square(
-                        dimension: 36,
-                        child: FutureBuilder<Uint8List?>(
-                          future: icons.putIfAbsent(
-                            app['package']!,
-                            () => ZenMode.icon(app['package']!),
-                          ),
-                          builder: (_, snapshot) {
-                            const fallback = Icon(Icons.apps_rounded);
-                            final bytes = snapshot.data;
-                            if (bytes == null) return fallback;
-                            return Image.memory(
-                              bytes,
-                              errorBuilder: (_, _, _) => fallback,
-                            );
-                          },
-                        ),
-                      ),
-                      value: selected.contains(app['package']),
                       onChanged: (value) => setDialogState(() {
-                        value == true
-                            ? selected.add(app['package']!)
-                            : selected.remove(app['package']!);
+                        searchQuery = value;
                       }),
-                    );
-                  },
+                    ),
+                    const SizedBox(height: 8),
+                    Expanded(
+                      child: filtered.isEmpty
+                          ? const Center(child: Text('No apps found'))
+                          : ListView.builder(
+                              itemCount: filtered.length,
+                              itemBuilder: (_, index) {
+                                final app = filtered[index];
+                                return CheckboxListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(app['label']!),
+                                  subtitle: Text(
+                                    app['package']!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  secondary: SizedBox.square(
+                                    dimension: 36,
+                                    child: FutureBuilder<Uint8List?>(
+                                      future: icons.putIfAbsent(
+                                        app['package']!,
+                                        () => ZenMode.icon(app['package']!),
+                                      ),
+                                      builder: (_, snapshot) {
+                                        const fallback = Icon(
+                                          Icons.apps_rounded,
+                                        );
+                                        final bytes = snapshot.data;
+                                        if (bytes == null) return fallback;
+                                        return Image.memory(
+                                          bytes,
+                                          errorBuilder: (_, _, _) => fallback,
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                  value: selected.contains(app['package']),
+                                  onChanged: (value) => setDialogState(() {
+                                    value == true
+                                        ? selected.add(app['package']!)
+                                        : selected.remove(app['package']!);
+                                  }),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
                 ),
               );
             },
