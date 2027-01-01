@@ -305,7 +305,8 @@ class _TrackerPageState extends State<TrackerPage> {
       await zenSettings(store, id);
       return;
     }
-    final musicKey = choice == 'affirmationMusic'
+    final musicKey =
+        choice == 'affirmationMusic' || choice == 'resetAffirmationMusic'
         ? 'affirmationMusic'
         : 'encouragementMusic';
     if (choice.startsWith('reset')) {
