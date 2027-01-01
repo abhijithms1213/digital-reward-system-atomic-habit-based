@@ -125,10 +125,8 @@ class _TrackerPageState extends State<TrackerPage> {
     final selected = <String>{
       ...List<String>.from(row?['zenApps'] as List? ?? const []),
     };
-    const apps = {
-      'Instagram': 'com.instagram.android',
-      'Facebook': 'com.facebook.katana',
-    };
+    final apps = await ZenMode.installedApps();
+    if (!mounted) return;
     await showDialog<void>(
       context: context,
       builder: (dialog) => StatefulBuilder(
@@ -137,15 +135,17 @@ class _TrackerPageState extends State<TrackerPage> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              for (final entry in apps.entries)
+              for (final app in apps)
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text(entry.key),
-                  value: selected.contains(entry.value),
+                  title: Text(app['label']!),
+                  subtitle: Text(app['package']!),
+                  secondary: const Icon(Icons.apps_rounded),
+                  value: selected.contains(app['package']),
                   onChanged: (value) => setDialogState(() {
                     value == true
-                        ? selected.add(entry.value)
-                        : selected.remove(entry.value);
+                        ? selected.add(app['package']!)
+                        : selected.remove(app['package']!);
                   }),
                 ),
             ],
@@ -362,6 +362,46 @@ class _TrackerPageState extends State<TrackerPage> {
     if (mounted) setState(() {});
   }
 
+  Future<void> gotoHabit(HabitStore store, int id, String name) async {
+    final row = store.box.get(id);
+    final done =
+        row != null &&
+        (row['days'] as List? ?? const []).contains(
+          HabitStore.dayKey(DateTime.now()),
+        );
+    if (done) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: const Text('Restart today’s habit?'),
+          content: Text(
+            'This clears today’s completed progress and restarts $name from the beginning.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: const Text('Restart'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      await store.check(id, DateTime.now(), false);
+      await store.box.put(id, {
+        ...store.box.get(id)!,
+        'challengeState': null,
+        'taskEnd': null,
+        'taskRush': null,
+      });
+      if (mounted) setState(() {});
+    }
+    if (mounted) await openReward(store, id);
+  }
+
   Widget tracker(HabitStore store) {
     if (widget.mode != null) return focusedTracker(store);
 
@@ -538,7 +578,7 @@ class _TrackerPageState extends State<TrackerPage> {
                               ),
                               Semantics(
                                 label: 'Done $name',
-                                onTap: () => openReward(store, id),
+                                onTap: () => gotoHabit(store, id, name),
                                 excludeSemantics: true,
                                 button: true,
                                 child: Tooltip(
@@ -559,7 +599,7 @@ class _TrackerPageState extends State<TrackerPage> {
                                         borderRadius: BorderRadius.circular(16),
                                       ),
                                     ),
-                                    onPressed: () => openReward(store, id),
+                                    onPressed: () => gotoHabit(store, id, name),
                                     child: const Column(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
