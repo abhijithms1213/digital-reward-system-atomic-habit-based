@@ -96,6 +96,7 @@ class _ChallengePageState extends State<ChallengePage>
             : 'assets/audio/Positives_Habitio.mp3',
       );
       await music.setLoopMode(LoopMode.one);
+      await music.setVolume(muted ? 0 : 1);
       await music.play();
     } catch (error) {
       debugPrint('[Challenge] background music unavailable: $error');
@@ -219,6 +220,11 @@ class _ChallengePageState extends State<ChallengePage>
     final offset = elapsed;
     timer = Timer.periodic(const Duration(seconds: 1), (t) {
       setState(() => elapsed = offset + t.tick);
+      final musicRemaining =
+          (widget.encouragement ? total : phraseTime) - elapsed;
+      if (!muted && musicRemaining <= 5 && musicRemaining > 0) {
+        music.setVolume(musicRemaining / 5);
+      }
       widget.onProgress?.call(elapsed, practiceStarted);
       if (!widget.encouragement && !practiceStarted && elapsed >= phraseTime) {
         elapsed = phraseTime;
@@ -229,6 +235,7 @@ class _ChallengePageState extends State<ChallengePage>
       }
       if (elapsed >= total) {
         t.cancel();
+        music.stop();
         deadline = null;
         if (practiceStarted) {
           ZenMode.deadline(null);
