@@ -237,8 +237,10 @@ class _ChallengePageState extends State<ChallengePage>
       if (widget.taskMusicPath?.isNotEmpty == true && !taskMusic.playing) {
         unawaited(() async {
           try {
-            await taskMusic.setFilePath(widget.taskMusicPath!);
-            await taskMusic.setLoopMode(LoopMode.one);
+            if (taskMusic.processingState == ProcessingState.idle) {
+              await taskMusic.setFilePath(widget.taskMusicPath!);
+              await taskMusic.setLoopMode(LoopMode.one);
+            }
             await taskMusic.play();
           } catch (error) {
             debugPrint('[Challenge] task music unavailable: $error');
@@ -252,7 +254,7 @@ class _ChallengePageState extends State<ChallengePage>
       setState(() => elapsed = offset + t.tick);
       final musicRemaining =
           (widget.encouragement ? total : phraseTime) - elapsed;
-      if (musicRemaining <= 5 && musicRemaining > 0) {
+      if (!muted && musicRemaining <= 5 && musicRemaining > 0) {
         music.setVolume(musicRemaining / 5);
       }
       widget.onProgress?.call(elapsed, practiceStarted);
@@ -281,9 +283,10 @@ class _ChallengePageState extends State<ChallengePage>
     });
   }
 
-  void toggle() => setState(() {
+  Future<void> toggle() async {
     if (timer?.isActive ?? false) {
       timer!.cancel();
+      if (taskMusic.playing) await taskMusic.pause();
       music.pause();
       if (practiceStarted) widget.onDeadline?.call(null);
       if (practiceStarted) ZenMode.deadline(null);
@@ -293,7 +296,8 @@ class _ChallengePageState extends State<ChallengePage>
     } else {
       start();
     }
-  });
+    if (mounted) setState(() {});
+  }
 
   Future<void> restartTimer() async {
     final confirmed = await showDialog<bool>(
