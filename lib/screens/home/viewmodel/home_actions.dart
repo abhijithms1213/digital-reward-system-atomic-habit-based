@@ -1,3 +1,4 @@
+import '../model/challenge_launch.dart';
 import 'package:flutter/material.dart';
 import '../../../core/storage/habit_store.dart';
 import '../../challenge/model/rush_mode.dart';
@@ -7,6 +8,40 @@ import '../../lottie/model/habit_models.dart';
 class HomeActions {
   final HabitStore store;
   const HomeActions(this.store);
+  bool completedToday(int id) {
+    final row = store.box.get(id);
+    return (row?['days'] as List? ?? const []).contains(
+      HabitStore.dayKey(DateTime.now()),
+    );
+  }
+
+  ChallengeLaunch? pendingChallenge(int id) {
+    final row = store.box.get(id)!;
+    final plan = row['challenge'];
+    if (plan is! Map) return null;
+    final count = (row['days'] as List).length;
+    if (count >= 90 || store.isDoneToday(row['mode'])) return null;
+    return challengeLaunch(row, plan, count);
+  }
+
+  bool hasDeadline(int id) => store.box.get(id)?['taskEnd'] != null;
+  ({String name, String unit, String value}) progressEntry(
+    int id,
+    DateTime day,
+  ) {
+    final row = store.box.get(id)!;
+    return (
+      name: row['name'] as String,
+      unit: "${row['unit']}",
+      value: "${row['amounts']?[HabitStore.dayKey(day)] ?? 0}",
+    );
+  }
+
+  Future<void> delete(int id) => store.delete(id);
+  Future<void> check(int id, DateTime day, bool done) =>
+      store.check(id, day, done);
+  Future<void> logAmount(int id, DateTime day, double amount) =>
+      store.logAmount(id, day, amount);
 
   int? restoreTask() {
     for (final id in store.habitIds) {

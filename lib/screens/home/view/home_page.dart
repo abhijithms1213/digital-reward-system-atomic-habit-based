@@ -160,7 +160,7 @@ class _TrackerPageState extends State<TrackerPage> {
       await openCreation(store);
       return;
     }
-    if (store.box.get(id)?['mode'] == reviewMode) {
+    if (HomeActions(store).isReview(id)) {
       return reviewSettings(context, store, id);
     }
     await openCreation(store, editId: id);
@@ -184,7 +184,9 @@ class _TrackerPageState extends State<TrackerPage> {
         ],
       ),
     );
-    if (confirmed == true && mounted) await save(() => store.delete(id));
+    if (confirmed == true && mounted) {
+      await save(() => HomeActions(store).delete(id));
+    }
   }
 
   Widget _bottomDock() {
@@ -378,50 +380,40 @@ class _TrackerPageState extends State<TrackerPage> {
   }
 
   Future<void> openReward(HabitStore store, int id) async {
-    var row = store.box.get(id)!;
-    if (row['challenge'] case final Map plan) {
-      final count = (row['days'] as List).length;
-      if (count < 90 && !store.isDoneToday(row['mode'])) {
-        final writer = ChallengeProgressWriter(store, id);
-        final savedState = row['challengeState'] as Map?;
+    final actions = HomeActions(store);
+    final challenge = actions.pendingChallenge(id);
+    if (challenge != null) {
+      final writer = ChallengeProgressWriter(store, id);
 
-        final finished = await Navigator.of(context).push<bool>(
-          MaterialPageRoute(
-            builder: (_) => ChallengePage(
-              name: row['name'],
-              plan: plan,
-              day: count + 1,
-              zenPackages: List<String>.from(
-                row['zenApps'] as List? ?? const [],
-              ),
-              restoredEnd: row['taskEnd'] is int
-                  ? DateTime.fromMillisecondsSinceEpoch(row['taskEnd'])
-                  : null,
-              onDeadline: (end) => save(() => writer.saveTask(end)),
-              initialElapsed: (savedState?['elapsed'] as num?)?.toInt() ?? 0,
-              initialPracticeStarted: savedState?['practiceStarted'] == true,
-              backgroundPath: row['backgroundPath'] as String?,
-              backgroundAffirmations: row['backgroundAffirmations'] == true,
-              previewBackground: !row.containsKey('backgroundPath'),
-              taskMusicPath: row['taskMusicPath'] as String?,
-              musicPath:
-                  (row['affirmationMusicPath'] ?? row['musicPath']) as String?,
-              onProgress: (elapsed, practiceStarted) =>
-                  writer.saveProgress(elapsed, practiceStarted),
-            ),
+      final finished = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => ChallengePage(
+            name: challenge.name,
+            plan: challenge.plan,
+            day: challenge.day,
+            zenPackages: challenge.zenPackages,
+            restoredEnd: challenge.restoredEnd,
+            initialElapsed: challenge.initialElapsed,
+            initialPracticeStarted: challenge.initialPracticeStarted,
+            backgroundPath: challenge.backgroundPath,
+            backgroundAffirmations: challenge.backgroundAffirmations,
+            previewBackground: challenge.previewBackground,
+            taskMusicPath: challenge.taskMusicPath,
+            musicPath: challenge.musicPath,
+            onDeadline: (end) => save(() => writer.saveTask(end)),
+            onProgress: (elapsed, practiceStarted) =>
+                writer.saveProgress(elapsed, practiceStarted),
           ),
-        );
-        if (mounted &&
-            finished == true &&
-            store.box.get(id)?['taskEnd'] != null) {
-          await save(() => writer.saveTask(null));
-        }
-        if (!mounted || finished != true) return;
+        ),
+      );
+      if (mounted && finished == true && actions.hasDeadline(id)) {
+        await save(() => writer.saveTask(null));
       }
+      if (!mounted || finished != true) return;
     }
     final Map<String, dynamic> arguments;
     try {
-      arguments = await HomeActions(store).rewardArguments(id);
+      arguments = await actions.rewardArguments(id);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -469,13 +461,7 @@ class _TrackerPageState extends State<TrackerPage> {
       );
       return;
     }
-    final row = store.box.get(id);
-    final done =
-        row != null &&
-        (row['days'] as List? ?? const []).contains(
-          HabitStore.dayKey(DateTime.now()),
-        );
-    if (done) {
+    if (actions.completedToday(id)) {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialog) => AlertDialog(
@@ -633,7 +619,7 @@ class _TrackerPageState extends State<TrackerPage> {
                       remove: () => remove(store, id, model.name),
                       logProgress: () => logProgress(store, id, snapshot.today),
                       check: (day, value) =>
-                          save(() => store.check(id, day, value)),
+                          save(() => HomeActions(store).check(id, day, value)),
                     );
                   },
                 ),
@@ -643,20 +629,20 @@ class _TrackerPageState extends State<TrackerPage> {
   }
 
   Future<void> logProgress(HabitStore store, int id, DateTime day) async {
-    final row = store.box.get(id)!;
-    var value = '${row['amounts']?[HabitStore.dayKey(day)] ?? 0}';
+    final entry = HomeActions(store).progressEntry(id, day);
+    var value = entry.value;
     final form = GlobalKey<FormState>();
     final amount = await showDialog<double>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: Text(row['name'] as String),
+        title: Text(entry.name),
         content: Form(
           key: form,
           child: TextFormField(
             initialValue: value,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
-              labelText: 'Today’s total (${row['unit']})',
+              labelText: 'Today’s total (${entry.unit})',
             ),
             onChanged: (text) => value = text,
             validator: (text) {
@@ -684,7 +670,7 @@ class _TrackerPageState extends State<TrackerPage> {
       ),
     );
     if (amount != null && mounted) {
-      await save(() => store.logAmount(id, day, amount));
+      await save(() => HomeActions(store).logAmount(id, day, amount));
     }
   }
 
@@ -775,7 +761,10 @@ class _TrackerPageState extends State<TrackerPage> {
                       borderRadius: BorderRadius.circular(10),
                       onTap: future
                           ? null
-                          : () => save(() => store.check(habitId, day, !done)),
+                          : () => save(
+                              () =>
+                                  HomeActions(store).check(habitId, day, !done),
+                            ),
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 180),
                         width: double.infinity,
