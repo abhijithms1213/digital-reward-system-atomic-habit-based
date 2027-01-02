@@ -1,4 +1,4 @@
-import '../tracker/challenge_page.dart';
+import 'package:drewardsystem/screens/challenge/view/challenge_page.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:lottie/lottie.dart';

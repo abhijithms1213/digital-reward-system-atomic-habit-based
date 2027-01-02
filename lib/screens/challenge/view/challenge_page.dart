@@ -1,12 +1,11 @@
-import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show ImageFilter;
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
-import 'package:just_audio/just_audio.dart';
-import 'rush_mode.dart';
-import 'zen_mode.dart';
-import 'task_notifications.dart';
+import '../../tracker/rush_mode.dart';
+import '../../tracker/zen_mode.dart';
+import '../model/challenge_session.dart';
+import '../viewmodel/challenge_controller.dart';
 
 const _ink = Color(0xff14332a);
 const _muted = Color(0xff6b837b);
@@ -61,122 +60,37 @@ class ChallengePage extends StatefulWidget {
 }
 
 class _ChallengePageState extends State<ChallengePage>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-  final notifications = TaskNotifications();
-  final music = AudioPlayer();
-  bool muted = false;
-  final taskMusic = AudioPlayer();
-  DateTime? deadline;
-
+    with SingleTickerProviderStateMixin {
+  late final ChallengeController controller;
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    if (widget.zenPackages.isEmpty) ZenMode.disable();
-    elapsed = widget.initialElapsed.clamp(0, total);
-    practiceStarted = widget.initialPracticeStarted;
-    debugPrint(
-      '[Challenge] ${widget.name}: '
-      'mode=${RushMode.enabled.value ? 'rush' : 'normal'}, '
-      'type=${widget.encouragement ? 'encouragement' : 'affirmation'}, '
-      'phraseDuration=${phraseTime}s, taskDuration=${duration}s, '
-      'showing=${_phrases.length}/${widget.encouragement ? 'encouragements' : 'affirmations'}',
-    );
-    final end = widget.restoredEnd;
-    if (end != null && !widget.encouragement) {
-      deadline = end;
-      notifications.prepare();
-      notifications.clear(force: true);
-      practiceStarted = true;
-      didChangeAppLifecycleState(AppLifecycleState.resumed);
-    }
-    if (widget.encouragement) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && !(timer?.isActive ?? false)) start();
-      });
-    }
-    if (!widget.encouragement && widget.initialPracticeStarted && end == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && !(timer?.isActive ?? false)) start();
-      });
-    }
+    controller = ChallengeController(
+      ChallengeSession(
+        name: widget.name,
+        plan: widget.plan,
+        day: widget.day,
+        encouragement: widget.encouragement,
+        restoredEnd: widget.restoredEnd,
+        onDeadline: widget.onDeadline,
+        zenPackages: widget.zenPackages,
+        initialElapsed: widget.initialElapsed,
+        initialPracticeStarted: widget.initialPracticeStarted,
+        onProgress: widget.onProgress,
+        musicPath: widget.musicPath,
+        backgroundPath: widget.backgroundPath,
+        taskMusicPath: widget.taskMusicPath,
+        rush: RushMode.enabled.value,
+      ),
+    )..addListener(refresh);
   }
 
-  Future<void> _startMusic() async {
-    try {
-      final customPath = widget.musicPath?.trim();
-      if (customPath != null && customPath.isNotEmpty) {
-        await music.setFilePath(customPath);
-      } else {
-        await music.setAsset(
-          widget.encouragement
-              ? 'assets/audio/Encourage Yourself.mp3'
-              : 'assets/audio/Positives_Habitio.mp3',
-        );
-      }
-      await music.setLoopMode(LoopMode.one);
-      await music.setVolume(muted ? 0 : 1);
-      await music.play();
-    } catch (error) {
-      debugPrint('[Challenge] background music unavailable: $error');
-    }
-  }
-
+  void refresh() => setState(() {});
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) notifications.clear();
-    final end = deadline;
-    if (end == null) return;
-    if (state == AppLifecycleState.paused) {
-      notifications.show(widget.name, end);
-    } else if (state == AppLifecycleState.resumed) {
-      final left = (end.difference(DateTime.now()).inMilliseconds / 1000)
-          .ceil();
-      timer?.cancel();
-      setState(() {
-        elapsed = total - left.clamp(0, duration);
-        if (elapsed < total) {
-          start();
-        } else {
-          deadline = null;
-          ZenMode.deadline(null);
-          ZenMode.configure(const []);
-          notifications.clear();
-        }
-      });
-    }
-  }
-
-  int elapsed = 0;
-  Timer? timer;
-  bool practiceStarted = false;
-  int get duration => RushMode.enabled.value ? 60 : _seconds('minutes', 300);
-  int get phraseTime => RushMode.enabled.value
-      ? 30
-      : _seconds(
-          widget.encouragement ? 'encouragementMinutes' : 'cravingMinutes',
-          60,
-        );
-  int get total => phraseTime + (widget.encouragement ? 0 : duration);
-
-  int _seconds(String key, int fallback) {
-    final minutes = num.tryParse('${widget.plan[key]}');
-    if (minutes == null || !minutes.isFinite || minutes < .5) return fallback;
-    return (minutes * 60).round();
-  }
-
-  List<String> get _phrases {
-    final value =
-        widget.plan[widget.encouragement ? 'encouragements' : 'affirmations'];
-    if (value is! Iterable) return const [];
-    // A 30-second phrase window cannot comfortably display all five entries.
-    // Keep the same three-entry limit used by Rush mode for this short case.
-    final limit = phraseTime <= 30 || RushMode.enabled.value ? 3 : 5;
-    return value
-        .map((item) => item.toString().trim())
-        .where((item) => item.isNotEmpty)
-        .take(limit)
-        .toList();
+  void dispose() {
+    controller.dispose();
+    breath.dispose();
+    super.dispose();
   }
 
   /// Slow "breathing" glow behind the words.
@@ -253,84 +167,6 @@ class _ChallengePageState extends State<ChallengePage>
     );
   }
 
-  void start() {
-    if (widget.encouragement || (!practiceStarted && elapsed < phraseTime)) {
-      unawaited(_startMusic());
-    }
-    if (!widget.encouragement && elapsed >= phraseTime) {
-      if (!practiceStarted) notifications.prepare();
-      practiceStarted = true;
-      if (deadline == null) {
-        deadline = DateTime.now().add(Duration(seconds: total - elapsed));
-        widget.onDeadline?.call(deadline);
-        ZenMode.configure(widget.zenPackages);
-      }
-      notifications.schedule(widget.name, deadline!);
-      if (widget.taskMusicPath?.isNotEmpty == true && !taskMusic.playing) {
-        unawaited(() async {
-          try {
-            if (taskMusic.processingState == ProcessingState.idle) {
-              await taskMusic.setFilePath(widget.taskMusicPath!);
-              await taskMusic.setLoopMode(LoopMode.one);
-            }
-            await taskMusic.play();
-          } catch (error) {
-            debugPrint('[Challenge] task music unavailable: $error');
-          }
-        }());
-      }
-      ZenMode.deadline(deadline);
-    }
-    final offset = elapsed;
-    timer = Timer.periodic(const Duration(seconds: 1), (t) {
-      setState(() => elapsed = offset + t.tick);
-      final musicRemaining =
-          (widget.encouragement ? total : phraseTime) - elapsed;
-      if (!muted && musicRemaining <= 5 && musicRemaining > 0) {
-        music.setVolume(musicRemaining / 5);
-      }
-      widget.onProgress?.call(elapsed, practiceStarted);
-      if (!widget.encouragement && !practiceStarted && elapsed >= phraseTime) {
-        elapsed = phraseTime;
-        music.stop();
-        widget.onProgress?.call(elapsed, false);
-        t.cancel();
-        return;
-      }
-      if (elapsed >= total) {
-        t.cancel();
-        music.stop();
-        deadline = null;
-        if (practiceStarted) {
-          ZenMode.deadline(null);
-          ZenMode.configure(const []);
-          if (WidgetsBinding.instance.lifecycleState ==
-              AppLifecycleState.resumed) {
-            notifications.clear();
-          } else {
-            notifications.finished(widget.name);
-          }
-        }
-      }
-    });
-  }
-
-  Future<void> toggle() async {
-    if (timer?.isActive ?? false) {
-      timer!.cancel();
-      if (taskMusic.playing) await taskMusic.pause();
-      music.pause();
-      if (practiceStarted) widget.onDeadline?.call(null);
-      if (practiceStarted) ZenMode.deadline(null);
-      if (practiceStarted) ZenMode.configure(const []);
-      deadline = null;
-      notifications.clear();
-    } else {
-      start();
-    }
-    if (mounted) setState(() {});
-  }
-
   Future<void> restartTimer() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -350,48 +186,22 @@ class _ChallengePageState extends State<ChallengePage>
       ),
     );
     if (confirmed != true || !mounted) return;
-    timer?.cancel();
-    await music.stop();
-    deadline = null;
-    practiceStarted = false;
-    notifications.clear();
-    ZenMode.deadline(null);
-    ZenMode.configure(const []);
-    widget.onDeadline?.call(null);
-    widget.onProgress?.call(0, false);
-    setState(() => elapsed = 0);
-    if (widget.encouragement) start();
-  }
-
-  @override
-  void dispose() {
-    widget.onProgress?.call(elapsed, practiceStarted);
-    WidgetsBinding.instance.removeObserver(this);
-    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.detached) {
-      if (practiceStarted) ZenMode.deadline(null);
-      if (practiceStarted) ZenMode.configure(const []);
-      notifications.clear();
-    }
-    timer?.cancel();
-    music.stop();
-    music.dispose();
-    taskMusic.dispose();
-    breath.dispose();
-    super.dispose();
+    await controller.restart();
   }
 
   @override
   Widget build(BuildContext context) {
-    final before = elapsed < phraseTime;
-    final finished = elapsed >= total;
-    final running = timer?.isActive ?? false;
+    final before = controller.before;
+    final finished = controller.finished;
+    final running = controller.running;
+    final elapsed = controller.elapsed;
+    final practiceStarted = controller.practiceStarted;
+    final phraseTime = controller.phraseTime;
     final started = running || elapsed > 0;
-    final waitingForTask =
-        !widget.encouragement && !before && !practiceStarted && !finished;
-    final phrases = _phrases;
-
+    final waitingForTask = controller.waitingForTask;
+    final phrases = controller.session.phrases;
     final count = phrases.isEmpty ? 1 : phrases.length;
-    final index = (elapsed * count ~/ phraseTime).clamp(0, count - 1);
+    final index = controller.session.phraseIndex(elapsed);
     final slotEnd = ((index + 1) * phraseTime / count).ceil();
     // Fade out during the last 2 seconds of each phrase, but not while paused.
     final visible = !running || elapsed < slotEnd - 2;
@@ -414,7 +224,7 @@ class _ChallengePageState extends State<ChallengePage>
       content = const SizedBox.shrink();
     }
 
-    final remaining = before ? phraseTime - elapsed : total - elapsed;
+    final remaining = controller.remaining;
     if (before && started && _glassAffirmations) {
       return _imageTimer(
         FileImage(File(widget.backgroundPath!)),
@@ -524,7 +334,7 @@ class _ChallengePageState extends State<ChallengePage>
                           ),
                         ),
                         _tile(
-                          onTap: toggle,
+                          onTap: controller.toggle,
                           child: Icon(
                             running
                                 ? Icons.pause_rounded
@@ -546,17 +356,16 @@ class _ChallengePageState extends State<ChallengePage>
                         if (widget.encouragement ||
                             (!practiceStarted && elapsed < phraseTime))
                           _tile(
-                            onTap: () {
-                              setState(() => muted = !muted);
-                              music.setVolume(muted ? 0 : 1);
-                            },
+                            onTap: controller.toggleMute,
                             child: Icon(
-                              muted
+                              controller.muted
                                   ? Icons.volume_off_rounded
                                   : Icons.volume_up_rounded,
                               color: _muted,
                               size: 20,
-                              semanticLabel: muted ? 'Unmute' : 'Mute',
+                              semanticLabel: controller.muted
+                                  ? 'Unmute'
+                                  : 'Mute',
                             ),
                           ),
                       ],
@@ -568,7 +377,7 @@ class _ChallengePageState extends State<ChallengePage>
                   Padding(
                     padding: const EdgeInsets.only(bottom: 28),
                     child: FilledButton(
-                      onPressed: toggle,
+                      onPressed: controller.toggle,
                       style: FilledButton.styleFrom(
                         backgroundColor: _ink,
                         foregroundColor: Colors.white,
@@ -582,7 +391,7 @@ class _ChallengePageState extends State<ChallengePage>
                   Padding(
                     padding: const EdgeInsets.only(bottom: 28),
                     child: FilledButton(
-                      onPressed: toggle,
+                      onPressed: controller.toggle,
                       style: FilledButton.styleFrom(
                         backgroundColor: _ink,
                         foregroundColor: Colors.white,
@@ -676,7 +485,7 @@ class _ChallengePageState extends State<ChallengePage>
                           ),
                         ),
                         IconButton(
-                          onPressed: toggle,
+                          onPressed: controller.toggle,
                           tooltip: running ? 'Pause' : 'Resume',
                           color: Colors.white,
                           icon: Icon(
@@ -687,34 +496,24 @@ class _ChallengePageState extends State<ChallengePage>
                         ),
                         if (phrase != null)
                           IconButton(
-                            tooltip: muted ? 'Unmute' : 'Mute',
+                            tooltip: controller.muted ? 'Unmute' : 'Mute',
                             color: Colors.white,
                             icon: Icon(
-                              muted
+                              controller.muted
                                   ? Icons.volume_off_rounded
                                   : Icons.volume_up_rounded,
                             ),
-                            onPressed: () {
-                              setState(() => muted = !muted);
-                              music.setVolume(
-                                muted ? 0 : (remaining / 5).clamp(0.0, 1.0),
-                              );
-                            },
+                            onPressed: controller.toggleMute,
                           )
                         else if (widget.taskMusicPath?.isNotEmpty == true)
                           IconButton(
-                            onPressed: () async {
-                              if (taskMusic.playing) {
-                                await taskMusic.pause();
-                              } else {
-                                await taskMusic.play();
-                              }
-                              if (mounted) setState(() => muted = !muted);
-                            },
-                            tooltip: muted ? 'Play music' : 'Pause music',
+                            onPressed: controller.toggleTaskMusic,
+                            tooltip: controller.taskPaused
+                                ? 'Play music'
+                                : 'Pause music',
                             color: Colors.white,
                             icon: Icon(
-                              muted
+                              controller.taskPaused
                                   ? Icons.volume_off_rounded
                                   : Icons.volume_up_rounded,
                             ),
@@ -820,13 +619,7 @@ class _ChallengePageState extends State<ChallengePage>
 
 /// Text that appears word by word.
 class _Words extends StatelessWidget {
-  const _Words(
-    this.text, {
-    super.key,
-    this.size = 30,
-    this.color = _ink,
-    this.delay = 0,
-  });
+  const _Words(this.text, {this.size = 30, this.color = _ink, this.delay = 0});
   final String text;
   final double size;
   final Color color;
@@ -863,7 +656,6 @@ class _Words extends StatelessWidget {
 /// Moves its child straight up while it is on screen. Pauses with the timer.
 class _Rise extends StatefulWidget {
   const _Rise({
-    super.key,
     required this.running,
     required this.duration,
     required this.child,

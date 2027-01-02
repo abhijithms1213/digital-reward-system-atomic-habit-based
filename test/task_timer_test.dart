@@ -1,4 +1,4 @@
-import 'package:drewardsystem/screens/tracker/challenge_page.dart';
+import 'package:drewardsystem/screens/challenge/view/challenge_page.dart';
 import 'package:drewardsystem/screens/home/view/home_page.dart';
 import 'package:drewardsystem/screens/tracker/store.dart';
 import 'package:hive/hive.dart';
