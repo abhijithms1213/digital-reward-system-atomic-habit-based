@@ -1,7 +1,8 @@
 import 'package:get/get.dart';
-import '../review/model/review_data.dart';
-import '../review/model/review_points.dart';
-import 'store.dart';
+import 'package:drewardsystem/screens/benefits/model/benefits_progress.dart';
+import 'package:drewardsystem/screens/review/model/review_data.dart';
+import 'package:drewardsystem/screens/review/model/review_points.dart';
+import 'package:drewardsystem/screens/tracker/store.dart';
 
 class BenefitsController extends GetxController {
   BenefitsController(this._store);
@@ -33,23 +34,4 @@ class BenefitsController extends GetxController {
     _simulation = value.round();
     update();
   }
-}
-
-class BenefitsProgress {
-  const BenefitsProgress({
-    required this.streak,
-    required this.checkIns,
-    required this.points,
-    required this.simulating,
-  });
-
-  final int streak, points;
-  final int? checkIns;
-  final bool simulating;
-  int get earned => points ~/ 3;
-  int get left => 3 - points % 3;
-  int get towardNext => points % 3;
-  int threshold(int number) => number * 3;
-  bool reached(int number) => number <= earned;
-  bool upNext(int number) => number == earned + 1;
 }
