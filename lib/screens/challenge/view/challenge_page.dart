@@ -198,7 +198,7 @@ class _ChallengePageState extends State<ChallengePage>
     final elapsed = controller.elapsed;
     final practiceStarted = controller.practiceStarted;
     final phraseTime = controller.phraseTime;
-    final started = running || elapsed > 0;
+    final started = controller.started;
     final waitingForTask = controller.waitingForTask;
     final phrases = controller.session.phrases;
     final count = phrases.isEmpty ? 1 : phrases.length;

@@ -18,6 +18,7 @@ class ChallengeController extends ChangeNotifier with WidgetsBindingObserver {
   int get phraseTime => session.phraseTime;
   int get total => session.total;
   bool get running => timer?.isActive ?? false;
+  bool get started => timer != null || elapsed > 0;
   bool get before => elapsed < phraseTime;
   bool get finished => elapsed >= total;
   bool get waitingForTask =>
@@ -63,22 +64,31 @@ class ChallengeController extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _startMusic() async {
+  Future<void>? _phraseAudioReady;
+
+  Future<void> _loadPhraseAudio() async {
+    final customPath = session.musicPath?.trim();
+    if (customPath != null && customPath.isNotEmpty) {
+      await music.setFilePath(customPath);
+    } else {
+      await music.setAsset(
+        session.encouragement
+            ? 'assets/audio/Encourage Yourself.mp3'
+            : 'assets/audio/Positives_Habitio.mp3',
+      );
+    }
+    await music.setLoopMode(LoopMode.one);
+  }
+
+  Future<void> _startMusic(Timer owner) async {
     try {
-      final customPath = session.musicPath?.trim();
-      if (customPath != null && customPath.isNotEmpty) {
-        await music.setFilePath(customPath);
-      } else {
-        await music.setAsset(
-          session.encouragement
-              ? 'assets/audio/Encourage Yourself.mp3'
-              : 'assets/audio/Positives_Habitio.mp3',
-        );
-      }
-      await music.setLoopMode(LoopMode.one);
-      await music.setVolume(muted ? 0 : 1);
+      await (_phraseAudioReady ??= _loadPhraseAudio());
+      if (!owner.isActive || _disposed) return;
+      await music.setVolume(muted ? 0 : (remaining / 5).clamp(0.0, 1.0));
+      if (!owner.isActive || _disposed) return;
       await music.play();
     } catch (error) {
+      if (owner.isActive) _phraseAudioReady = null;
       debugPrint('[Challenge] background music unavailable: $error');
     }
   }
@@ -113,9 +123,7 @@ class ChallengeController extends ChangeNotifier with WidgetsBindingObserver {
   Timer? timer;
   bool practiceStarted = false;
   void start() {
-    if (session.encouragement || (!practiceStarted && elapsed < phraseTime)) {
-      unawaited(_startMusic());
-    }
+    if (_disposed || running || finished) return;
     if (!session.encouragement && elapsed >= phraseTime) {
       if (!practiceStarted) notifications.prepare();
       practiceStarted = true;
@@ -176,11 +184,18 @@ class ChallengeController extends ChangeNotifier with WidgetsBindingObserver {
         }
       }
     });
+    if (before) unawaited(_startMusic(timer!));
+    notifyListeners();
   }
 
   Future<void> toggle() async {
     if (timer?.isActive ?? false) {
       timer!.cancel();
+      if (!practiceStarted) {
+        notifyListeners();
+        if (music.playing) await music.pause();
+        return;
+      }
       if (taskMusic.playing) await taskMusic.pause();
       music.pause();
       if (practiceStarted) session.onDeadline?.call(null);
@@ -190,6 +205,7 @@ class ChallengeController extends ChangeNotifier with WidgetsBindingObserver {
       notifications.clear();
     } else {
       start();
+      return;
     }
     if (!_disposed) _update(() {});
   }
@@ -213,6 +229,8 @@ class ChallengeController extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> restart() async {
     timer?.cancel();
+    timer = null;
+    _phraseAudioReady = null;
     await music.stop();
     if (_disposed) return;
     taskMusic.stop();

@@ -7,6 +7,38 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('Affirmations pause before the first tick and resume in place', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: ChallengePage(
+          name: 'Read',
+          day: 1,
+          plan: {
+            'affirmations': ['Ready', 'Focus'],
+            'cravingMinutes': 0.5,
+          },
+        ),
+      ),
+    );
+    await tester.tap(find.text('Begin'));
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.pause_rounded));
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.text('00:30'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.play_arrow_rounded));
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('00:28'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.pause_rounded));
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('00:28'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.play_arrow_rounded));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('00:27'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('Zen restriction follows only running practice', (tester) async {
     const channel = MethodChannel('habit/zen');
     final calls = <Object?>[];
