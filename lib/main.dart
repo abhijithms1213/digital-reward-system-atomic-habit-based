@@ -1,3 +1,4 @@
+import 'package:drewardsystem/core/theme/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -21,14 +22,7 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Digital Reward System',
       initialRoute: '/',
-      theme: ThemeData(
-        brightness: Brightness.light,
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xff00b96b),
-          brightness: Brightness.light,
-        ),
-      ),
+      theme: AppTheme.light,
       themeMode: ThemeMode.light,
       // routes
       getPages: [
