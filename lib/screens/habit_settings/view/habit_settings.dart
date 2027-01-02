@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'dart:io';
 import 'package:drewardsystem/screens/tracker/store.dart';
-import 'package:drewardsystem/screens/tracker/zen_mode.dart';
+import '../../zen/service/zen_service.dart';
 import '../viewmodel/habit_settings_controller.dart';
 
 Future<void> _zenSettings(
@@ -15,7 +15,7 @@ Future<void> _zenSettings(
     ...List<String>.from(row?['zenApps'] as List? ?? const []),
   };
   final appsFuture = () async {
-    final apps = await ZenMode.installedApps();
+    final apps = await ZenService.installedApps();
     // Keep the loading state visible briefly so the transition is clear.
     await Future<void>.delayed(const Duration(milliseconds: 250));
     return apps;
@@ -88,7 +88,7 @@ Future<void> _zenSettings(
                                   child: FutureBuilder<Uint8List?>(
                                     future: icons.putIfAbsent(
                                       app['package']!,
-                                      () => ZenMode.icon(app['package']!),
+                                      () => ZenService.icon(app['package']!),
                                     ),
                                     builder: (_, snapshot) {
                                       const fallback = Icon(Icons.apps_rounded);
@@ -171,7 +171,7 @@ Future<void> showHabitSettings(
                     child: const Text('Reset'),
                   ),
           ),
-          if (ZenMode.supported)
+          if (ZenService.supported)
             ListTile(
               leading: const Icon(Icons.spa_outlined),
               title: const Text('Zen mode'),

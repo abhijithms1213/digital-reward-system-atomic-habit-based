@@ -3,7 +3,8 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import '../../tracker/rush_mode.dart';
-import '../../tracker/zen_mode.dart';
+import '../../zen/service/zen_service.dart';
+import '../../zen/view/zen_mode.dart';
 import '../model/challenge_session.dart';
 import '../viewmodel/challenge_controller.dart';
 
@@ -371,7 +372,7 @@ class _ChallengePageState extends State<ChallengePage>
                       ],
                     ),
                   ),
-                if (waitingForTask && ZenMode.supported)
+                if (waitingForTask && ZenService.supported)
                   ZenMode(packages: widget.zenPackages),
                 if (waitingForTask)
                   Padding(

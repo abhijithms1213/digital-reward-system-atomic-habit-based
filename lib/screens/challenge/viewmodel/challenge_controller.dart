@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:just_audio/just_audio.dart';
-import '../../tracker/zen_mode.dart';
+import '../../zen/service/zen_service.dart';
 import '../../tracker/task_notifications.dart';
 import '../model/challenge_session.dart';
 
@@ -31,7 +31,7 @@ class ChallengeController extends ChangeNotifier with WidgetsBindingObserver {
 
   ChallengeController(this.session) {
     WidgetsBinding.instance.addObserver(this);
-    if (session.zenPackages.isEmpty) ZenMode.disable();
+    if (session.zenPackages.isEmpty) ZenService.disable();
     elapsed = session.initialElapsed.clamp(0, total);
     practiceStarted = session.initialPracticeStarted;
     debugPrint(
@@ -101,8 +101,8 @@ class ChallengeController extends ChangeNotifier with WidgetsBindingObserver {
         } else {
           taskMusic.stop();
           deadline = null;
-          ZenMode.deadline(null);
-          ZenMode.configure(const []);
+          ZenService.deadline(null);
+          ZenService.configure(const []);
           notifications.clear();
         }
       });
@@ -122,7 +122,7 @@ class ChallengeController extends ChangeNotifier with WidgetsBindingObserver {
       if (deadline == null) {
         deadline = DateTime.now().add(Duration(seconds: total - elapsed));
         session.onDeadline?.call(deadline);
-        ZenMode.configure(session.zenPackages);
+        ZenService.configure(session.zenPackages);
       }
       notifications.schedule(session.name, deadline!);
       if (session.taskMusicPath?.isNotEmpty == true &&
@@ -141,7 +141,7 @@ class ChallengeController extends ChangeNotifier with WidgetsBindingObserver {
           }
         }());
       }
-      ZenMode.deadline(deadline);
+      ZenService.deadline(deadline);
     }
     final offset = elapsed;
     timer = Timer.periodic(const Duration(seconds: 1), (t) {
@@ -165,8 +165,8 @@ class ChallengeController extends ChangeNotifier with WidgetsBindingObserver {
         music.stop();
         deadline = null;
         if (practiceStarted) {
-          ZenMode.deadline(null);
-          ZenMode.configure(const []);
+          ZenService.deadline(null);
+          ZenService.configure(const []);
           if (WidgetsBinding.instance.lifecycleState ==
               AppLifecycleState.resumed) {
             notifications.clear();
@@ -184,8 +184,8 @@ class ChallengeController extends ChangeNotifier with WidgetsBindingObserver {
       if (taskMusic.playing) await taskMusic.pause();
       music.pause();
       if (practiceStarted) session.onDeadline?.call(null);
-      if (practiceStarted) ZenMode.deadline(null);
-      if (practiceStarted) ZenMode.configure(const []);
+      if (practiceStarted) ZenService.deadline(null);
+      if (practiceStarted) ZenService.configure(const []);
       deadline = null;
       notifications.clear();
     } else {
@@ -220,8 +220,8 @@ class ChallengeController extends ChangeNotifier with WidgetsBindingObserver {
     deadline = null;
     practiceStarted = false;
     notifications.clear();
-    ZenMode.deadline(null);
-    ZenMode.configure(const []);
+    ZenService.deadline(null);
+    ZenService.configure(const []);
     session.onDeadline?.call(null);
     session.onProgress?.call(0, false);
     _update(() => elapsed = 0);
@@ -234,8 +234,8 @@ class ChallengeController extends ChangeNotifier with WidgetsBindingObserver {
     session.onProgress?.call(elapsed, practiceStarted);
     WidgetsBinding.instance.removeObserver(this);
     if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.detached) {
-      if (practiceStarted) ZenMode.deadline(null);
-      if (practiceStarted) ZenMode.configure(const []);
+      if (practiceStarted) ZenService.deadline(null);
+      if (practiceStarted) ZenService.configure(const []);
       notifications.clear();
     }
     timer?.cancel();
