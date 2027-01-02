@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'review.dart';
-import 'review_points.dart';
+import 'package:get/get.dart' show GetBuilder;
+import 'benefits_controller.dart';
 import 'store.dart';
 
 const _green = Color(0xff00794c);
@@ -13,160 +13,152 @@ const _rewards = [
   (Icons.auto_awesome_outlined, 'New animation'),
 ];
 
-class BenefitsPage extends StatefulWidget {
+class BenefitsPage extends StatelessWidget {
   const BenefitsPage({super.key, required this.store});
   final HabitStore store;
   @override
-  State<BenefitsPage> createState() => _BenefitsPageState();
-}
-
-class _BenefitsPageState extends State<BenefitsPage> {
-  int? simulation;
-
-  @override
-  Widget build(BuildContext context) {
-    final review = widget.store.habitIds
-        .map((id) => widget.store.box.get(id)!)
-        .where((row) => row['mode'] == reviewMode)
-        .firstOrNull;
-    final days = Set<String>.from(review?['days'] ?? const []);
-    final now = DateTime.now();
-    final streak = HabitStore.streak(days, now);
-    final points = simulation ?? reviewPoints(days, now);
-    final earned = points ~/ 3;
-    final left = 3 - points % 3;
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
-        child: ListView.builder(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-          itemCount: 31,
-          itemBuilder: (context, i) {
-            if (i > 0) return _Milestone(number: i, points: points);
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Benefits',
-                  style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w800,
-                    color: _ink,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(22),
-                    gradient: const LinearGradient(
-                      colors: [Color(0xffdef9e9), Color(0xfff4fbf7)],
+  Widget build(BuildContext context) => GetBuilder<BenefitsController>(
+    global: false,
+    init: BenefitsController(store),
+    builder: (controller) {
+      final progress = controller.progress;
+      final points = progress.points;
+      final streak = progress.streak;
+      final earned = progress.earned;
+      final left = progress.left;
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: ListView.builder(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            itemCount: 31,
+            itemBuilder: (context, i) {
+              if (i > 0) return _Milestone(number: i, progress: progress);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Benefits',
+                    style: TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w800,
+                      color: _ink,
                     ),
-                    border: Border.all(color: _line),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        simulation == null
-                            ? 'Review your habits · $streak-day streak'
-                            : 'Simulation · $points points',
-                        style: const TextStyle(
-                          color: _green,
-                          fontWeight: FontWeight.w700,
+                  const SizedBox(height: 14),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(22),
+                      gradient: const LinearGradient(
+                        colors: [Color(0xffdef9e9), Color(0xfff4fbf7)],
+                      ),
+                      border: Border.all(color: _line),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          !progress.simulating
+                              ? 'Review your habits · $streak-day streak'
+                              : 'Simulation · $points points',
+                          style: const TextStyle(
+                            color: _green,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        '$points / 90 points',
-                        style: const TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w800,
-                          color: _ink,
+                        const SizedBox(height: 8),
+                        Text(
+                          '$points / 90 points',
+                          style: const TextStyle(
+                            fontSize: 28,
+                            fontWeight: FontWeight.w800,
+                            color: _ink,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 10),
-                      LinearProgressIndicator(
-                        value: points / 90,
-                        color: _mint,
-                        backgroundColor: _line,
-                        minHeight: 7,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        earned == 30
-                            ? 'All 30 milestones reached!'
-                            : '$earned of 30 milestones · $left more ${left == 1 ? 'point' : 'points'} to the next',
-                        style: const TextStyle(color: _ink),
-                      ),
-                    ],
+                        const SizedBox(height: 10),
+                        LinearProgressIndicator(
+                          value: points / 90,
+                          color: _mint,
+                          backgroundColor: _line,
+                          minHeight: 7,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          earned == 30
+                              ? 'All 30 milestones reached!'
+                              : '$earned of 30 milestones · $left more ${left == 1 ? 'point' : 'points'} to the next',
+                          style: const TextStyle(color: _ink),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  review == null
-                      ? 'Create your first 90-day habit to start daily reviews.'
-                      : 'Today · ${reviewsToday(review)}/2 reviews complete',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: _green,
+                  const SizedBox(height: 14),
+                  Text(
+                    progress.checkIns == null
+                        ? 'Create your first 90-day habit to start daily reviews.'
+                        : 'Today · ${progress.checkIns}/2 reviews complete',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: _green,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Complete both daily reviews to earn 1 point. Each missed day costs 1 point, down to zero. Every 3 points reveals a reward preview.',
-                  style: TextStyle(height: 1.45),
-                ),
-                SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Simulate points'),
-                  value: simulation != null,
-                  onChanged: (on) =>
-                      setState(() => simulation = on ? points : null),
-                ),
-                if (simulation != null) ...[
-                  Slider(
-                    value: points.toDouble(),
-                    max: 90,
-                    divisions: 90,
-                    label: '$points points',
-                    onChanged: (v) => setState(() => simulation = v.round()),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Complete both daily reviews to earn 1 point. Each missed day costs 1 point, down to zero. Every 3 points reveals a reward preview.',
+                    style: TextStyle(height: 1.45),
                   ),
-                  const Text('Preview only. Your check-ins stay unchanged.'),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Simulate points'),
+                    value: progress.simulating,
+                    onChanged: controller.toggleSimulation,
+                  ),
+                  if (progress.simulating) ...[
+                    Slider(
+                      value: points.toDouble(),
+                      max: 90,
+                      divisions: 90,
+                      label: '$points points',
+                      onChanged: controller.previewPoints,
+                    ),
+                    const Text('Preview only. Your check-ins stay unchanged.'),
+                  ],
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Reward previews',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: _ink,
+                    ),
+                  ),
+                  const Text(
+                    'Unlocks are coming soon.',
+                    style: TextStyle(color: Colors.black54),
+                  ),
+                  const SizedBox(height: 14),
                 ],
-                const SizedBox(height: 12),
-                const Text(
-                  'Reward previews',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: _ink,
-                  ),
-                ),
-                const Text(
-                  'Unlocks are coming soon.',
-                  style: TextStyle(color: Colors.black54),
-                ),
-                const SizedBox(height: 14),
-              ],
-            );
-          },
+              );
+            },
+          ),
         ),
-      ),
-    );
-  }
+      );
+    },
+  );
 }
 
 class _Milestone extends StatelessWidget {
-  const _Milestone({required this.number, required this.points});
-  final int number, points;
+  const _Milestone({required this.number, required this.progress});
+  final int number;
+  final BenefitsProgress progress;
   @override
   Widget build(BuildContext context) {
-    final day = number * 3;
-    final reached = points >= day;
-    final next = !reached && points >= day - 3;
+    final day = progress.threshold(number);
+    final reached = progress.reached(number);
+    final next = progress.upNext(number);
     final (icon, label) = _rewards[(number - 1) % _rewards.length];
     final accent = reached || next ? _mint : _line;
     return IntrinsicHeight(
@@ -269,7 +261,7 @@ class _Milestone extends StatelessWidget {
                     reached
                         ? 'Milestone reached'
                         : next
-                        ? 'Up next · ${points % 3}/3 points'
+                        ? 'Up next · ${progress.towardNext}/3 points'
                         : 'Locked · $day points',
                     style: const TextStyle(color: Color(0xff52695f)),
                   ),

@@ -3,13 +3,11 @@ import 'package:flutter/material.dart';
 import 'store.dart';
 import 'reminders.dart';
 
-const reviewMode = 'daily-review';
+export 'review_data.dart';
 
 /// Development switch: when enabled, opening the review habit's Goto action
 /// clears its saved check-ins so the review flow can be tested repeatedly.
 const bool testIs = false;
-int reviewsToday(Map row) =>
-    (row['amounts']?[HabitStore.dayKey(DateTime.now())] as num?)?.toInt() ?? 0;
 
 Future<bool> scheduleReviews(List<int> times) async {
   final reminders = HabitReminders.instance;
