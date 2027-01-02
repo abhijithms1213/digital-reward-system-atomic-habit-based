@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+import '../../zen/service/zen_service.dart';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
@@ -9,6 +11,33 @@ class HabitSettingsController {
   final HabitStore store;
   final int id;
   Map? get row => store.box.get(id);
+  bool get zenSupported => ZenService.supported;
+  Set<String> get zenSelection => Set<String>.from(row?['zenApps'] ?? const []);
+  final _icons = <String, Future<Uint8List?>>{};
+  Future<Uint8List?> icon(String package) =>
+      _icons.putIfAbsent(package, () => ZenService.icon(package));
+
+  Future<List<Map<String, String>>> loadApps() async {
+    final apps = await ZenService.installedApps();
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    return apps;
+  }
+
+  List<Map<String, String>> filterApps(
+    List<Map<String, String>> apps,
+    String search,
+  ) {
+    final query = search.trim().toLowerCase();
+    if (query.isEmpty) return apps;
+    return apps
+        .where(
+          (app) =>
+              (app['label'] ?? '').toLowerCase().contains(query) ||
+              (app['package'] ?? '').toLowerCase().contains(query),
+        )
+        .toList();
+  }
+
   Future<void> saveZen(Set<String> selected) async {
     final current = row;
     if (current != null) {

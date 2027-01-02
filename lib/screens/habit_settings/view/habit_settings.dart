@@ -1,26 +1,16 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:just_audio/just_audio.dart';
+import '../viewmodel/music_preview_controller.dart';
 import 'dart:io';
 import 'package:drewardsystem/core/storage/habit_store.dart';
-import '../../zen/service/zen_service.dart';
 import '../viewmodel/habit_settings_controller.dart';
 
 Future<void> _zenSettings(
   BuildContext context,
   HabitSettingsController controller,
 ) async {
-  final row = controller.row;
-  final selected = <String>{
-    ...List<String>.from(row?['zenApps'] as List? ?? const []),
-  };
-  final appsFuture = () async {
-    final apps = await ZenService.installedApps();
-    // Keep the loading state visible briefly so the transition is clear.
-    await Future<void>.delayed(const Duration(milliseconds: 250));
-    return apps;
-  }();
-  final icons = <String, Future<Uint8List?>>{};
+  final selected = controller.zenSelection;
+  final appsFuture = controller.loadApps();
   var searchQuery = '';
   if (!context.mounted) return;
   await showDialog<void>(
@@ -44,13 +34,7 @@ Future<void> _zenSettings(
                 'Could not load apps. Close this dialog and reopen Zen settings to try again.',
               );
             }
-            final query = searchQuery.trim().toLowerCase();
-            final filtered = query.isEmpty
-                ? apps
-                : apps.where((app) {
-                    return (app['label'] ?? '').toLowerCase().contains(query) ||
-                        (app['package'] ?? '').toLowerCase().contains(query);
-                  }).toList();
+            final filtered = controller.filterApps(apps, searchQuery);
             return SizedBox(
               width: 420,
               height: MediaQuery.sizeOf(context).height * .55,
@@ -86,10 +70,7 @@ Future<void> _zenSettings(
                                 secondary: SizedBox.square(
                                   dimension: 36,
                                   child: FutureBuilder<Uint8List?>(
-                                    future: icons.putIfAbsent(
-                                      app['package']!,
-                                      () => ZenService.icon(app['package']!),
-                                    ),
+                                    future: controller.icon(app['package']!),
                                     builder: (_, snapshot) {
                                       const fallback = Icon(Icons.apps_rounded);
                                       final bytes = snapshot.data;
@@ -171,7 +152,7 @@ Future<void> showHabitSettings(
                     child: const Text('Reset'),
                   ),
           ),
-          if (ZenService.supported)
+          if (controller.zenSupported)
             ListTile(
               leading: const Icon(Icons.spa_outlined),
               title: const Text('Zen mode'),
@@ -332,13 +313,13 @@ Future<void> showHabitSettings(
   try {
     final file = await controller.pickMusic();
     if (!context.mounted || file == null) return;
-    final player = AudioPlayer();
+    final preview = MusicPreviewController(file.path!);
+    final playingStream = preview.playing;
     try {
-      final loaded = player.setFilePath(file.path!);
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialog) => FutureBuilder<Duration?>(
-          future: loaded,
+          future: preview.loaded,
           builder: (_, state) {
             final ready =
                 state.connectionState == ConnectionState.done &&
@@ -355,21 +336,14 @@ Future<void> showHabitSettings(
                   else if (!ready)
                     const CircularProgressIndicator()
                   else
-                    StreamBuilder<PlayerState>(
-                      stream: player.playerStateStream,
+                    StreamBuilder<bool>(
+                      stream: playingStream,
                       builder: (_, snapshot) {
-                        final ended =
-                            snapshot.data?.processingState ==
-                            ProcessingState.completed;
-                        final playing = !ended && player.playing;
+                        final playing = snapshot.data ?? false;
                         return IconButton.filled(
                           tooltip: playing ? 'Pause' : 'Play',
                           icon: Icon(playing ? Icons.pause : Icons.play_arrow),
-                          onPressed: () async {
-                            if (playing) return player.pause();
-                            if (ended) await player.seek(Duration.zero);
-                            if (dialog.mounted) await player.play();
-                          },
+                          onPressed: preview.toggle,
                         );
                       },
                     ),
@@ -391,7 +365,7 @@ Future<void> showHabitSettings(
       );
       if (confirmed != true) return;
     } finally {
-      await player.dispose();
+      await preview.dispose();
     }
     final name = await controller.saveMusic(musicKey, file);
     if (name == null) return;

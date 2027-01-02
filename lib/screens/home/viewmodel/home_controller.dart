@@ -4,6 +4,12 @@ import 'package:drewardsystem/screens/review/model/review_data.dart';
 import 'package:drewardsystem/core/storage/habit_store.dart';
 
 class HomeController {
+  HomeController({HabitStore? store})
+    : database = store == null ? HabitStore.open() : Future.value(store);
+
+  Future<HabitStore> database;
+  void retry() => database = HabitStore.open();
+
   DateTime? _week;
   void moveWeek(DateTime start, int delta) =>
       _week = DateUtils.addDaysToDate(start, delta * 7);

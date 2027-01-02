@@ -26,10 +26,7 @@ class TrackerPage extends StatefulWidget {
 }
 
 class _TrackerPageState extends State<TrackerPage> {
-  late Future<HabitStore> database = widget.store == null
-      ? HabitStore.open()
-      : Future.value(widget.store);
-  final home = HomeController();
+  late final home = HomeController(store: widget.store);
   bool monthView = false;
   int navIndex = 0;
   Timer? midnight;
@@ -45,7 +42,7 @@ class _TrackerPageState extends State<TrackerPage> {
         if (!mounted) return;
         final HabitStore store;
         try {
-          store = await database;
+          store = await home.database;
         } catch (_) {
           return; // The home page provides a retry action.
         }
@@ -209,7 +206,7 @@ class _TrackerPageState extends State<TrackerPage> {
             ),
       bottomNavigationBar: isHome
           ? FutureBuilder<HabitStore>(
-              future: database,
+              future: home.database,
               builder: (_, snapshot) => HomeDock(
                 index: navIndex,
                 onChanged: (i) => setState(() => navIndex = i),
@@ -224,13 +221,12 @@ class _TrackerPageState extends State<TrackerPage> {
           : SafeArea(
               bottom: navIndex != 0,
               child: FutureBuilder<HabitStore>(
-                future: database,
+                future: home.database,
                 builder: (context, snapshot) {
                   if (snapshot.hasError) {
                     return Center(
                       child: TextButton(
-                        onPressed: () =>
-                            setState(() => database = HabitStore.open()),
+                        onPressed: () => setState(home.retry),
                         child: const Text('Could not open habits. Retry'),
                       ),
                     );
