@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:drewardsystem/main.dart';
-import 'package:drewardsystem/screens/tracker/rush_mode.dart';
+import 'package:drewardsystem/screens/challenge/model/rush_mode.dart';
 import 'package:drewardsystem/screens/lottie/viewmodel/lottie_controller.dart';
 import 'package:drewardsystem/core/storage/habit_store.dart';
 import 'package:flutter/material.dart';

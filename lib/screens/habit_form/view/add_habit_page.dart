@@ -5,7 +5,7 @@ export 'widgets/reward_choice.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../../lottie/model/habit_models.dart';
-import '../../tracker/habit_style.dart';
+import 'package:drewardsystem/core/constants/habit_style.dart';
 import 'package:drewardsystem/core/storage/habit_store.dart';
 
 class AddHabitPage extends StatefulWidget {

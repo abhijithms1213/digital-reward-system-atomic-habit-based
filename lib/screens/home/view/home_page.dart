@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:drewardsystem/screens/lottie/viewmodel/lottie_controller.dart';
-import 'package:drewardsystem/screens/lottie/model/habit_models.dart';
+import '../viewmodel/home_actions.dart';
 import 'package:drewardsystem/core/storage/habit_store.dart';
 import 'package:drewardsystem/screens/habit_form/view/add_habit_page.dart';
 import 'package:drewardsystem/screens/home/view/widgets/habit_tile.dart';
@@ -12,7 +12,7 @@ import 'package:drewardsystem/screens/review/view/review_page.dart';
 import 'package:drewardsystem/screens/benefits/view/benefits_page.dart';
 import 'package:drewardsystem/screens/settings/view/settings_page.dart';
 import 'package:drewardsystem/screens/challenge/view/challenge_page.dart';
-import 'package:drewardsystem/screens/tracker/rush_mode.dart';
+import 'package:drewardsystem/screens/challenge/model/rush_mode.dart';
 import '../../habit_settings/view/habit_settings.dart';
 
 class TrackerPage extends StatefulWidget {
@@ -49,14 +49,8 @@ class _TrackerPageState extends State<TrackerPage> {
           return; // The home page provides a retry action.
         }
         if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
-        for (final id in store.habitIds) {
-          final row = store.box.get(id)!;
-          if (row['taskEnd'] is int && row['challenge'] is Map) {
-            RushMode.enabled.value = row['taskRush'] == true;
-            await openReward(store, id);
-            break;
-          }
-        }
+        final id = HomeActions(store).restoreTask();
+        if (id != null) await openReward(store, id);
       });
     }
   }
@@ -130,23 +124,14 @@ class _TrackerPageState extends State<TrackerPage> {
 
   Future<void> ensureReview(HabitStore store) async {
     final messenger = ScaffoldMessenger.of(context);
-    if (store.habitIds.any((id) => store.box.get(id)?['mode'] == reviewMode)) {
+    final actions = HomeActions(store);
+    if (actions.hasReview) {
       messenger.showSnackBar(
         const SnackBar(content: Text('Habit added successfully')),
       );
       return;
     }
-    const times = [540, 1260];
-    await store.box.add({
-      'mode': reviewMode,
-      'name': 'Review your habits',
-      'days': <String>[],
-      'times': times,
-      'seconds': 30,
-      'target': 2,
-      'kind': 'review',
-      'color': 0xffb78617,
-    });
+    await actions.createReview();
     if (!mounted) return;
     setState(() {});
     messenger.showSnackBar(
@@ -158,7 +143,7 @@ class _TrackerPageState extends State<TrackerPage> {
         ),
       ),
     );
-    final ok = await scheduleReviews(times);
+    final ok = await scheduleReviews(HomeActions.reviewTimes);
     if (!ok && mounted) {
       messenger.showSnackBar(
         const SnackBar(
@@ -397,38 +382,7 @@ class _TrackerPageState extends State<TrackerPage> {
     if (row['challenge'] case final Map plan) {
       final count = (row['days'] as List).length;
       if (count < 90 && !store.isDoneToday(row['mode'])) {
-        Future<void> progressWrite = Future.value();
-        Future<void> saveTask(DateTime? end) async {
-          await progressWrite;
-          final current = store.box.get(id);
-          if (current == null) return;
-          final updated = Map.of(current);
-          if (end == null) {
-            updated.remove('taskEnd');
-            updated.remove('taskRush');
-            updated.remove('challengeState');
-          } else {
-            updated['taskEnd'] = end.millisecondsSinceEpoch;
-            updated['taskRush'] = RushMode.enabled.value;
-          }
-          await store.box.put(id, updated);
-        }
-
-        Future<void> saveProgress(int elapsed, bool practiceStarted) async {
-          progressWrite = progressWrite.then((_) async {
-            final current = store.box.get(id);
-            if (current == null) return;
-            await store.box.put(id, {
-              ...current,
-              'challengeState': {
-                'elapsed': elapsed,
-                'practiceStarted': practiceStarted,
-              },
-            });
-          });
-          await progressWrite;
-        }
-
+        final writer = ChallengeProgressWriter(store, id);
         final savedState = row['challengeState'] as Map?;
 
         final finished = await Navigator.of(context).push<bool>(
@@ -443,7 +397,7 @@ class _TrackerPageState extends State<TrackerPage> {
               restoredEnd: row['taskEnd'] is int
                   ? DateTime.fromMillisecondsSinceEpoch(row['taskEnd'])
                   : null,
-              onDeadline: (end) => save(() => saveTask(end)),
+              onDeadline: (end) => save(() => writer.saveTask(end)),
               initialElapsed: (savedState?['elapsed'] as num?)?.toInt() ?? 0,
               initialPracticeStarted: savedState?['practiceStarted'] == true,
               backgroundPath: row['backgroundPath'] as String?,
@@ -453,71 +407,42 @@ class _TrackerPageState extends State<TrackerPage> {
               musicPath:
                   (row['affirmationMusicPath'] ?? row['musicPath']) as String?,
               onProgress: (elapsed, practiceStarted) =>
-                  saveProgress(elapsed, practiceStarted),
+                  writer.saveProgress(elapsed, practiceStarted),
             ),
           ),
         );
         if (mounted &&
             finished == true &&
             store.box.get(id)?['taskEnd'] != null) {
-          await save(() => saveTask(null));
+          await save(() => writer.saveTask(null));
         }
         if (!mounted || finished != true) return;
       }
     }
-    if (row['mode'] == null) {
-      // Link older habits to a reward without losing their check-in history.
-      try {
-        await store.box.put(id, {
-          ...row,
-          'mode': 'custom:legacy:$id',
-          'custom': true,
-          'baseMode': Categories.defaults.first.modeName,
-          'lottieResource': Categories.defaults.first.lottieResource,
-        });
-        row = store.box.get(id)!;
-      } catch (_) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Could not open this reward. Please try again.'),
-            ),
-          );
-        }
-        return;
+    final Map<String, dynamic> arguments;
+    try {
+      arguments = await HomeActions(store).rewardArguments(id);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not open this reward. Please try again.'),
+          ),
+        );
       }
+      return;
     }
     if (!mounted) return;
-    final mode = row['mode'] as String?;
-    final category = row['custom'] == true
-        ? store.customCategories().firstWhere((item) => item.modeName == mode)
-        : Categories.defaults.firstWhere(
-            (item) => item.modeName == mode,
-            orElse: () => Categories.defaults.first,
-          );
-    await Get.toNamed(
-      '/reward',
-      arguments: {
-        'category': category,
-        if (row['challenge'] is Map) 'challenge': row['challenge'],
-      },
-    );
+    await Get.toNamed('/reward', arguments: arguments);
     if (mounted) setState(() {});
   }
 
   Future<void> gotoHabit(HabitStore store, int id, String name) async {
-    final row = store.box.get(id);
-    if (row != null && row['mode'] == reviewMode) {
-      if (testIs) {
-        await store.box.put(id, {
-          ...row,
-          'days': <String>[],
-          'amounts': <String, dynamic>{},
-        });
-      }
+    final actions = HomeActions(store);
+    if (actions.isReview(id)) {
+      final allowed = await actions.canReview(id, reset: testIs);
       if (!mounted) return;
-      final reviewRow = store.box.get(id)!;
-      if (reviewsToday(reviewRow) >= 2) {
+      if (!allowed) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Both reviews are complete for today.')),
         );
@@ -529,9 +454,8 @@ class _TrackerPageState extends State<TrackerPage> {
         ),
       );
       if (finished != true || !mounted) return;
-      final count = reviewsToday(store.box.get(id)!) + 1;
-      if (count > 2) return;
-      await store.logAmount(id, DateTime.now(), count.toDouble());
+      final count = await actions.recordReview(id);
+      if (count == null) return;
       if (!mounted) return;
       setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(
@@ -545,6 +469,7 @@ class _TrackerPageState extends State<TrackerPage> {
       );
       return;
     }
+    final row = store.box.get(id);
     final done =
         row != null &&
         (row['days'] as List? ?? const []).contains(
@@ -571,27 +496,14 @@ class _TrackerPageState extends State<TrackerPage> {
         ),
       );
       if (confirmed != true || !mounted) return;
-      await store.check(id, DateTime.now(), false);
-      await store.box.put(id, {
-        ...store.box.get(id)!,
-        'challengeState': null,
-        'taskEnd': null,
-        'taskRush': null,
-      });
+      await actions.resetToday(id);
       if (mounted) setState(() {});
     }
     if (mounted) await openReward(store, id);
   }
 
   Future<void> resetHabitState(HabitStore store, int id, String name) async {
-    final row = store.box.get(id);
-    if (row == null) return;
-    final hasState =
-        (row['mode'] == reviewMode && reviewsToday(row) > 0) ||
-        row['challengeState'] != null ||
-        row['taskEnd'] != null ||
-        store.isDoneToday(row['mode']);
-    if (!hasState) {
+    if (!HomeActions(store).hasProgress(id)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('There is no habit state to reset.')),
       );
@@ -617,13 +529,7 @@ class _TrackerPageState extends State<TrackerPage> {
       ),
     );
     if (confirmed != true) return;
-    await store.check(id, DateTime.now(), false);
-    await store.box.put(id, {
-      ...store.box.get(id)!,
-      'challengeState': null,
-      'taskEnd': null,
-      'taskRush': null,
-    });
+    await HomeActions(store).resetToday(id);
     if (mounted) {
       setState(() {});
       ScaffoldMessenger.of(
@@ -784,34 +690,11 @@ class _TrackerPageState extends State<TrackerPage> {
 
   Widget focusedTracker(HabitStore store) {
     final mode = widget.mode!;
-    final today = DateUtils.dateOnly(DateTime.now());
-    int? id;
-    for (final key in store.habitIds) {
-      if (store.box.get(key)!['mode'] == mode) {
-        id = key;
-        break;
-      }
-    }
-    if (id == null) {
+    final focus = HomeActions(store).focused(mode, monthView);
+    if (focus == null) {
       return const Center(child: Text('This habit is not available yet.'));
     }
-    final habitId = id;
-    final row = store.box.get(habitId)!;
-    final name = row['name'] as String? ?? mode;
-    final checked = Set<String>.from(row['days'] as List? ?? const []);
-    final weekStart = DateUtils.addDaysToDate(today, 1 - today.weekday);
-    final monthStart = DateTime(today.year, today.month, 1);
-    final monthEnd = DateTime(today.year, today.month + 1, 0);
-    final days = monthView
-        ? List.generate(
-            monthEnd.day,
-            (index) => DateUtils.addDaysToDate(monthStart, index),
-          )
-        : List.generate(
-            7,
-            (index) => DateUtils.addDaysToDate(weekStart, index),
-          );
-    final streak = store.streakForMode(mode, today);
+    final (:habitId, :today, :name, :checked, :days, :streak, :done) = focus;
     final dates = MaterialLocalizations.of(context);
 
     return Column(
@@ -838,12 +721,8 @@ class _TrackerPageState extends State<TrackerPage> {
                 ),
               ),
               Icon(
-                store.isDoneToday(mode, today)
-                    ? Icons.check_circle
-                    : Icons.radio_button_unchecked,
-                color: store.isDoneToday(mode, today)
-                    ? const Color(0xff2e9d50)
-                    : Colors.black26,
+                done ? Icons.check_circle : Icons.radio_button_unchecked,
+                color: done ? const Color(0xff2e9d50) : Colors.black26,
                 size: 30,
               ),
             ],

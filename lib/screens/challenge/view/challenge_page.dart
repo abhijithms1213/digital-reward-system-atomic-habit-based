@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:ui' show ImageFilter;
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
-import '../../tracker/rush_mode.dart';
+import 'package:drewardsystem/screens/challenge/model/rush_mode.dart';
 import '../../zen/service/zen_service.dart';
 import '../../zen/view/zen_mode.dart';
 import '../model/challenge_session.dart';

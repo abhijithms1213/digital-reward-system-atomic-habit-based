@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:drewardsystem/screens/home/model/home_snapshot.dart';
-import 'package:drewardsystem/screens/tracker/habit_style.dart';
+import 'package:drewardsystem/core/constants/habit_style.dart';
 
 class HabitTile extends StatelessWidget {
   const HabitTile({

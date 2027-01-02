@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../lottie/model/habit_models.dart';
-import '../../tracker/habit_style.dart';
+import 'package:drewardsystem/core/constants/habit_style.dart';
 import 'package:drewardsystem/core/notifications/habit_reminders.dart';
 import 'package:drewardsystem/core/storage/habit_store.dart';
 import '../model/habit_flow.dart';
