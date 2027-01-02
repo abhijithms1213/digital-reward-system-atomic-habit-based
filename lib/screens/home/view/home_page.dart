@@ -12,6 +12,7 @@ import 'package:drewardsystem/screens/drafts/view/drafts_page.dart';
 import 'package:drewardsystem/screens/review/view/review_page.dart';
 import 'package:drewardsystem/screens/benefits/view/benefits_page.dart';
 import 'package:drewardsystem/screens/settings/view/settings_page.dart';
+import 'package:drewardsystem/screens/memory_map/view/memory_map_page.dart';
 import 'package:drewardsystem/screens/challenge/view/challenge_page.dart';
 import 'package:drewardsystem/screens/challenge/model/rush_mode.dart';
 import '../../habit_settings/view/habit_settings.dart';
@@ -216,7 +217,7 @@ class _TrackerPageState extends State<TrackerPage> {
               ),
             )
           : null,
-      body: navIndex == 2
+      body: navIndex == 3
           ? const SettingsPage()
           : SafeArea(
               bottom: navIndex != 0,
@@ -233,6 +234,9 @@ class _TrackerPageState extends State<TrackerPage> {
                   }
                   if (!snapshot.hasData) {
                     return const Center(child: CircularProgressIndicator());
+                  }
+                  if (navIndex == 2) {
+                    return HabitGraphPage(store: snapshot.requireData);
                   }
                   if (navIndex == 1) {
                     return BenefitsPage(store: snapshot.requireData);

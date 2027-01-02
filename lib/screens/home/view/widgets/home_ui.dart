@@ -229,10 +229,11 @@ class HomeDock extends StatelessWidget {
   final ValueChanged<int> onChanged;
   final VoidCallback? onAdd;
 
-  static const _labels = ['Habits', 'Benefits', 'Settings'];
+  static const _labels = ['Habits', 'Benefits', 'M/y', 'Settings'];
   static const _icons = [
     Icons.check_circle_rounded,
     Icons.view_day_rounded,
+    Icons.hub_outlined,
     Icons.checklist_rounded,
   ];
 
