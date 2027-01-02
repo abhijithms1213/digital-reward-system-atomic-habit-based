@@ -4,6 +4,10 @@ import 'store.dart';
 import 'reminders.dart';
 
 const reviewMode = 'daily-review';
+
+/// Development switch: when enabled, opening the review habit's Goto action
+/// clears its saved check-ins so the review flow can be tested repeatedly.
+const bool testIs = false;
 int reviewsToday(Map row) =>
     (row['amounts']?[HabitStore.dayKey(DateTime.now())] as num?)?.toInt() ?? 0;
 

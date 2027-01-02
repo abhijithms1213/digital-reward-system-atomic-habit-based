@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'review.dart';
+import 'review_points.dart';
 import 'store.dart';
 
 const _green = Color(0xff00794c);
@@ -28,11 +29,10 @@ class _BenefitsPageState extends State<BenefitsPage> {
         .map((id) => widget.store.box.get(id)!)
         .where((row) => row['mode'] == reviewMode)
         .firstOrNull;
-    final streak = HabitStore.streak(
-      Set<String>.from(review?['days'] ?? const []),
-      DateTime.now(),
-    );
-    final points = (simulation ?? streak).clamp(0, 90);
+    final days = Set<String>.from(review?['days'] ?? const []);
+    final now = DateTime.now();
+    final streak = HabitStore.streak(days, now);
+    final points = simulation ?? reviewPoints(days, now);
     final earned = points ~/ 3;
     final left = 3 - points % 3;
     return Center(
@@ -71,7 +71,7 @@ class _BenefitsPageState extends State<BenefitsPage> {
                       Text(
                         simulation == null
                             ? 'Review your habits · $streak-day streak'
-                            : 'Simulation · $points-day streak',
+                            : 'Simulation · $points points',
                         style: const TextStyle(
                           color: _green,
                           fontWeight: FontWeight.w700,
@@ -98,7 +98,7 @@ class _BenefitsPageState extends State<BenefitsPage> {
                       Text(
                         earned == 30
                             ? 'All 30 milestones reached!'
-                            : '$earned of 30 milestones · $left more ${left == 1 ? 'day' : 'days'} to the next',
+                            : '$earned of 30 milestones · $left more ${left == 1 ? 'point' : 'points'} to the next',
                         style: const TextStyle(color: _ink),
                       ),
                     ],
@@ -116,12 +116,12 @@ class _BenefitsPageState extends State<BenefitsPage> {
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'Review your goals and routines twice a day. Each consecutive day earns 1 point. Every 3 points reveals a reward preview.',
+                  'Complete both daily reviews to earn 1 point. Each missed day costs 1 point, down to zero. Every 3 points reveals a reward preview.',
                   style: TextStyle(height: 1.45),
                 ),
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Simulate streak'),
+                  title: const Text('Simulate points'),
                   value: simulation != null,
                   onChanged: (on) =>
                       setState(() => simulation = on ? points : null),
@@ -131,7 +131,7 @@ class _BenefitsPageState extends State<BenefitsPage> {
                     value: points.toDouble(),
                     max: 90,
                     divisions: 90,
-                    label: 'Day $points',
+                    label: '$points points',
                     onChanged: (v) => setState(() => simulation = v.round()),
                   ),
                   const Text('Preview only. Your check-ins stay unchanged.'),
@@ -236,7 +236,7 @@ class _Milestone extends StatelessWidget {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'DAY $day',
+                          '$day POINTS',
                           style: const TextStyle(
                             fontWeight: FontWeight.w800,
                             letterSpacing: 1,
@@ -269,7 +269,7 @@ class _Milestone extends StatelessWidget {
                     reached
                         ? 'Milestone reached'
                         : next
-                        ? 'Up next · ${points % 3}/3 days'
+                        ? 'Up next · ${points % 3}/3 points'
                         : 'Locked · $day points',
                     style: const TextStyle(color: Color(0xff52695f)),
                   ),
