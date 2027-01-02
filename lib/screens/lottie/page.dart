@@ -5,7 +5,7 @@ import 'package:lottie/lottie.dart';
 
 import '../../core/constants/app_assets.dart';
 import 'controller.dart';
-import '../tracker/page.dart';
+import 'package:drewardsystem/screens/home/view/home_page.dart';
 import 'widgets/mini_tasks.dart';
 
 class LottiePage extends GetView<LottieController> {
