@@ -59,9 +59,12 @@ class _AddHabitPageState extends State<AddHabitPage> {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: form.position <= 0 && !form.saving,
+      canPop: !form.saving && (widget.draftId != null || form.position <= 0),
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !form.saving && form.position > 0) {
+        if (!didPop &&
+            widget.draftId == null &&
+            !form.saving &&
+            form.position > 0) {
           form.move(form.flow[form.position - 1]);
         }
       },

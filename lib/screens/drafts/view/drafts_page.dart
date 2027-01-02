@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'package:drewardsystem/screens/habit_form/view/add_habit_page.dart';
-import 'store.dart';
+import '../../tracker/store.dart';
+import '../viewmodel/drafts_controller.dart';
 
 class DraftsPage extends StatefulWidget {
   const DraftsPage({super.key, required this.store});
@@ -39,7 +40,7 @@ class _DraftsPageState extends State<DraftsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final drafts = widget.store.draftIds;
+    final drafts = DraftsController(widget.store).drafts;
     return Scaffold(
       backgroundColor: const Color(0xfffbfcfb),
       appBar: AppBar(
@@ -57,19 +58,7 @@ class _DraftsPageState extends State<DraftsPage> {
               itemCount: drafts.length,
               separatorBuilder: (_, __) => const SizedBox(height: 12),
               itemBuilder: (_, index) {
-                final id = drafts[index];
-                final data = Map<String, dynamic>.from(
-                  widget.store.box.get(id)!['draftData'] as Map,
-                );
-                final name = (data['name'] as String? ?? '').trim();
-                final step = ((data['step'] as int?) ?? 0).clamp(0, 4);
-                const steps = [
-                  'Habit type',
-                  'Name and style',
-                  'Tracking goal',
-                  'Reward animation',
-                  'Daily reminder',
-                ];
+                final draft = drafts[index];
                 return Card(
                   elevation: 0,
                   color: const Color(0xfff0f7f3),
@@ -87,14 +76,14 @@ class _DraftsPageState extends State<DraftsPage> {
                       color: Color(0xff318562),
                     ),
                     title: Text(
-                      name.isEmpty ? 'Untitled habit' : name,
+                      draft.name,
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                     subtitle: Text(
-                      'Step ${(data['position'] ?? step) + 1} of ${data['total'] ?? 5} · ${data['stepLabel'] ?? steps[step]}',
+                      'Step ${draft.position} of ${draft.total} · ${draft.label}',
                     ),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: () => resume(id),
+                    onTap: () => resume(draft.id),
                   ),
                 );
               },

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drewardsystem/screens/habit_form/view/add_habit_page.dart';
+import 'package:drewardsystem/screens/drafts/view/drafts_page.dart';
 import 'package:drewardsystem/screens/home/view/home_page.dart';
 import 'package:drewardsystem/screens/tracker/store.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +14,24 @@ void main() {
     await tester.tap(find.text(label));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('Device back exits a resumed draft from a later step', (
+    tester,
+  ) async {
+    final store = HabitStore(
+      await Hive.openBox<Map>('draft_back', bytes: Uint8List(0)),
+    );
+    addTearDown(store.box.close);
+    await store.saveDraft({'name': 'Read', 'step': 3});
+    await tester.pumpWidget(MaterialApp(home: DraftsPage(store: store)));
+    await tap(tester, 'Read');
+    expect(find.text('Choose your reward'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Drafts'), findsOneWidget);
+    expect(find.byType(AddHabitPage), findsNothing);
+    expect(store.draftIds, hasLength(1));
+  });
 
   testWidgets('Save an unnamed draft, resume, update, and finish it once', (
     tester,
