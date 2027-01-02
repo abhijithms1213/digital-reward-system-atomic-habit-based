@@ -9,7 +9,7 @@ import 'dart:io';
 import 'package:drewardsystem/screens/lottie/controller.dart';
 import 'package:drewardsystem/screens/lottie/model/habit_models.dart';
 import 'package:drewardsystem/screens/tracker/store.dart';
-import 'package:drewardsystem/screens/tracker/add_habit_page.dart';
+import 'package:drewardsystem/screens/habit_form/view/add_habit_page.dart';
 import 'package:drewardsystem/screens/home/view/widgets/habit_tile.dart';
 import 'package:drewardsystem/screens/home/viewmodel/home_controller.dart';
 import 'package:drewardsystem/screens/tracker/drafts_page.dart';

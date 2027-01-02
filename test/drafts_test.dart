@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:drewardsystem/screens/tracker/add_habit_page.dart';
+import 'package:drewardsystem/screens/habit_form/view/add_habit_page.dart';
 import 'package:drewardsystem/screens/home/view/home_page.dart';
 import 'package:drewardsystem/screens/tracker/store.dart';
 import 'package:flutter/material.dart';
