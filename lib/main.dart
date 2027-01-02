@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import 'package:drewardsystem/screens/home/view/home_page.dart';
-import 'screens/info/page.dart';
+import 'screens/about/view/about_page.dart';
 import 'screens/lottie/bindings.dart';
 import 'screens/lottie/view/lottie_page.dart';
 import 'package:drewardsystem/screens/settings/view/settings_page.dart';
