@@ -1,11 +1,13 @@
 import 'package:get/get.dart' show GetBuilder;
 import 'package:flutter/material.dart';
-import 'store.dart';
-import 'review_controller.dart';
+import 'package:drewardsystem/screens/tracker/store.dart';
+import 'package:drewardsystem/screens/review/viewmodel/review_controller.dart';
+import 'package:drewardsystem/screens/review/model/review_item.dart';
 
-export 'review_controller.dart' show scheduleReviews;
+export 'package:drewardsystem/screens/review/viewmodel/review_controller.dart'
+    show scheduleReviews;
 
-export 'review_data.dart';
+export 'package:drewardsystem/screens/review/model/review_data.dart';
 
 /// Development switch: when enabled, opening the review habit's Goto action
 /// clears its saved check-ins so the review flow can be tested repeatedly.

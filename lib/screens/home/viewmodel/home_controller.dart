@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:drewardsystem/screens/home/model/home_snapshot.dart';
-import 'package:drewardsystem/screens/tracker/review_data.dart';
+import 'package:drewardsystem/screens/review/model/review_data.dart';
 import 'package:drewardsystem/screens/tracker/store.dart';
 
 class HomeController {

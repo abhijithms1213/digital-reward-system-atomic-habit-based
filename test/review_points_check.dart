@@ -1,4 +1,4 @@
-import 'package:drewardsystem/screens/tracker/review_points.dart';
+import 'package:drewardsystem/screens/review/model/review_points.dart';
 
 void main() {
   final days = {'2027-01-01', '2027-01-02', '2027-01-03'};

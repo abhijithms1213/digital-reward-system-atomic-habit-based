@@ -13,7 +13,7 @@ import 'package:drewardsystem/screens/tracker/add_habit_page.dart';
 import 'package:drewardsystem/screens/home/view/widgets/habit_tile.dart';
 import 'package:drewardsystem/screens/home/viewmodel/home_controller.dart';
 import 'package:drewardsystem/screens/tracker/drafts_page.dart';
-import 'package:drewardsystem/screens/tracker/review.dart';
+import 'package:drewardsystem/screens/review/view/review_page.dart';
 import 'package:drewardsystem/screens/tracker/benefits.dart';
 import 'package:drewardsystem/screens/settings/page.dart';
 import 'package:drewardsystem/screens/tracker/challenge_page.dart';

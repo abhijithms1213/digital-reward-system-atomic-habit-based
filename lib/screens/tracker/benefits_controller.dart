@@ -1,6 +1,6 @@
 import 'package:get/get.dart';
-import 'review_data.dart';
-import 'review_points.dart';
+import '../review/model/review_data.dart';
+import '../review/model/review_points.dart';
 import 'store.dart';
 
 class BenefitsController extends GetxController {

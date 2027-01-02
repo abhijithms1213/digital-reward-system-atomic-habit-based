@@ -1,4 +1,4 @@
-import 'store.dart';
+import 'package:drewardsystem/screens/tracker/store.dart';
 
 const reviewMode = 'daily-review';
 

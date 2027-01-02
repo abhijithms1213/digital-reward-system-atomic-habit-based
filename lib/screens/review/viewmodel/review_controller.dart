@@ -1,8 +1,9 @@
 import 'dart:async';
+import 'package:drewardsystem/screens/review/model/review_item.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
-import 'store.dart';
-import 'reminders.dart';
+import 'package:drewardsystem/screens/tracker/store.dart';
+import 'package:drewardsystem/screens/tracker/reminders.dart';
 
 Future<bool> scheduleReviews(List<int> times) async {
   final reminders = HabitReminders.instance;
@@ -36,8 +37,6 @@ class ReviewSettingsModel {
     return scheduleReviews(times);
   }
 }
-
-typedef ReviewItem = ({String name, String goal, String cue});
 
 class ReviewController extends GetxController {
   ReviewController(HabitStore store, int id, this._visible, this._finish)
