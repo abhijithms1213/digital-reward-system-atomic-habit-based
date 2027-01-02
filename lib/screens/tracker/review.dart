@@ -1,7 +1,9 @@
-import 'dart:async';
+import 'package:get/get.dart' show GetBuilder;
 import 'package:flutter/material.dart';
 import 'store.dart';
-import 'reminders.dart';
+import 'review_controller.dart';
+
+export 'review_controller.dart' show scheduleReviews;
 
 export 'review_data.dart';
 
@@ -9,28 +11,12 @@ export 'review_data.dart';
 /// clears its saved check-ins so the review flow can be tested repeatedly.
 const bool testIs = false;
 
-Future<bool> scheduleReviews(List<int> times) async {
-  final reminders = HabitReminders.instance;
-  if (!reminders.supported) return true;
-  try {
-    if (!await reminders.requestPermission()) return false;
-    for (var i = 0; i < 2; i++) {
-      await reminders.schedule(2147483640 + i, 'Review your habits', times[i]);
-    }
-    return true;
-  } catch (_) {
-    return false;
-  }
-}
-
 Future<void> reviewSettings(
   BuildContext context,
   HabitStore store,
   int id,
 ) async {
-  final row = store.box.get(id)!;
-  final times = List<int>.from(row['times']);
-  var seconds = row['seconds'] as int;
+  final model = ReviewSettingsModel(store, id);
   final save = await showDialog<bool>(
     context: context,
     builder: (dialog) => StatefulBuilder(
@@ -47,20 +33,20 @@ Future<void> reviewSettings(
                 title: Text('Reminder ${i + 1}'),
                 trailing: Text(
                   TimeOfDay(
-                    hour: times[i] ~/ 60,
-                    minute: times[i] % 60,
+                    hour: model.times[i] ~/ 60,
+                    minute: model.times[i] % 60,
                   ).format(ctx),
                 ),
                 onTap: () async {
                   final time = await showTimePicker(
                     context: ctx,
                     initialTime: TimeOfDay(
-                      hour: times[i] ~/ 60,
-                      minute: times[i] % 60,
+                      hour: model.times[i] ~/ 60,
+                      minute: model.times[i] % 60,
                     ),
                   );
                   if (time != null && ctx.mounted) {
-                    update(() => times[i] = time.hour * 60 + time.minute);
+                    update(() => model.times[i] = time.hour * 60 + time.minute);
                   }
                 },
               ),
@@ -68,11 +54,11 @@ Future<void> reviewSettings(
             Wrap(
               spacing: 6,
               children: [
-                for (final s in [10, 30, 60])
+                for (final s in ReviewSettingsModel.durations)
                   ChoiceChip(
                     label: Text(s == 60 ? '1 min' : '$s sec'),
-                    selected: seconds == s,
-                    onSelected: (_) => update(() => seconds = s),
+                    selected: model.seconds == s,
+                    onSelected: (_) => update(() => model.seconds = s),
                   ),
               ],
             ),
@@ -92,8 +78,7 @@ Future<void> reviewSettings(
     ),
   );
   if (save != true) return;
-  await store.box.put(id, {...row, 'times': times, 'seconds': seconds});
-  final ok = await scheduleReviews(times);
+  final ok = await model.save();
   if (context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -107,82 +92,52 @@ Future<void> reviewSettings(
   }
 }
 
-class ReviewPage extends StatefulWidget {
+class ReviewPage extends StatelessWidget {
   const ReviewPage({super.key, required this.store, required this.id});
   final HabitStore store;
   final int id;
   @override
-  State<ReviewPage> createState() => _ReviewPageState();
-}
-
-class _ReviewPageState extends State<ReviewPage> {
-  late int left = widget.store.box.get(widget.id)!['seconds'];
-  late final lifecycle = AppLifecycleListener(
-    onStateChange: (state) => active = state == AppLifecycleState.resumed,
-  );
-  bool active = true;
-  late final Timer timer;
-  @override
-  void initState() {
-    super.initState();
-    lifecycle;
-    timer = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (!active || ModalRoute.of(context)?.isCurrent != true) return;
-      if (--left == 0) {
-        t.cancel();
-        Navigator.pop(context, true);
-      } else {
-        setState(() {});
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    timer.cancel();
-    lifecycle.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final store = widget.store;
-    return Scaffold(
+  Widget build(BuildContext context) => GetBuilder<ReviewController>(
+    global: false,
+    dispose: (state) => state.controller?.onDelete(),
+    init: ReviewController(
+      store,
+      id,
+      () => context.mounted && ModalRoute.of(context)?.isCurrent == true,
+      () => Navigator.pop(context, true),
+    ),
+    builder: (controller) => Scaffold(
       appBar: AppBar(title: const Text('Review your habits')),
       body: SafeArea(
         child: Column(
           children: [
             Text(
-              '$left seconds left',
+              '${controller.left} seconds left',
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  for (final id in store.habitIds)
-                    if (id != widget.id) card(store.box.get(id)!),
+                  for (final item in controller.items) card(context, item),
                 ],
               ),
             ),
           ],
         ),
       ),
-    );
-  }
+    ),
+  );
 
-  Widget card(Map row) {
-    final goal = (row['challenge']?['goal'] ?? row['goal'] ?? '')
-        .toString()
-        .trim();
-    final cue = (row['habitStacking'] ?? '').toString().trim();
+  Widget card(BuildContext context, ReviewItem item) {
+    final (:name, :goal, :cue) = item;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(row['name'], style: Theme.of(context).textTheme.titleLarge),
+            Text(name, style: Theme.of(context).textTheme.titleLarge),
             if (goal.isNotEmpty) Text('Goal · $goal'),
             if (cue.isNotEmpty) Text('Habit stacking · $cue'),
           ],
