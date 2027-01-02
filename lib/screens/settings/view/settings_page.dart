@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'settings_controller.dart';
+import 'package:drewardsystem/screens/settings/viewmodel/settings_controller.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key, this.controller = const SettingsController()});

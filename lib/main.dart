@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import 'screens/tracker/page.dart';
+import 'package:drewardsystem/screens/tracker/page.dart';
 import 'screens/info/page.dart';
 import 'screens/lottie/bindings.dart';
 import 'screens/lottie/page.dart';
-import 'screens/settings/page.dart';
+import 'package:drewardsystem/screens/settings/view/settings_page.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();

@@ -15,7 +15,7 @@ import 'package:drewardsystem/screens/home/viewmodel/home_controller.dart';
 import 'package:drewardsystem/screens/tracker/drafts_page.dart';
 import 'package:drewardsystem/screens/review/view/review_page.dart';
 import 'package:drewardsystem/screens/benefits/view/benefits_page.dart';
-import 'package:drewardsystem/screens/settings/page.dart';
+import 'package:drewardsystem/screens/settings/view/settings_page.dart';
 import 'package:drewardsystem/screens/tracker/challenge_page.dart';
 import 'package:drewardsystem/screens/tracker/rush_mode.dart';
 import 'package:drewardsystem/screens/tracker/zen_mode.dart';
