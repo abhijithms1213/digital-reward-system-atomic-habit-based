@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'settings_controller.dart';
 
 class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key});
+  const SettingsPage({super.key, this.controller = const SettingsController()});
+
+  final SettingsController controller;
 
   @override
   Widget build(BuildContext context) {
@@ -15,7 +17,7 @@ class SettingsPage extends StatelessWidget {
             title: const Text('About'),
             subtitle: const Text('Learn more about drewardsystem'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => Get.toNamed('/about'),
+            onTap: controller.openAbout,
           ),
         ],
       ),
