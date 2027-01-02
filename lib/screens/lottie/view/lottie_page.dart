@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:lottie/lottie.dart';
 
-import '../../core/constants/app_assets.dart';
-import 'controller.dart';
+import '../../../core/constants/app_assets.dart';
+import '../viewmodel/lottie_controller.dart';
 import 'package:drewardsystem/screens/home/view/home_page.dart';
 import 'widgets/mini_tasks.dart';
 
@@ -65,12 +65,8 @@ class LottiePage extends GetView<LottieController> {
                       controller: c.habit,
                       width: size,
                       height: size,
-                      onLoaded: (composition) {
-                        if (category == c.selected.value &&
-                            category.modeName == 'default') {
-                          c.habit.duration = composition.duration;
-                        }
-                      },
+                      onLoaded: (composition) =>
+                          c.configureDuration(category, composition.duration),
                     );
                   }),
                 ),
@@ -125,25 +121,15 @@ class LottiePage extends GetView<LottieController> {
                 right: 0,
                 child: Center(
                   child: Obx(() {
-                    final mini = c.selected.value.isMini;
                     return Semantics(
                       button: true,
-                      enabled: !(c.busy.value && mini),
-                      label: !mini
-                          ? 'Complete habit'
-                          : c.step.value == 5
-                          ? 'Reset tasks'
-                          : 'Complete task ${c.step.value + 1}/5',
+                      enabled: c.canPress,
+                      label: c.actionLabel,
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onTapDown: (_) {
-                          if (c.busy.value && mini) return;
-                          c.pressVisual(playSound: c.busy.value, mini: mini);
-                        },
-                        onTapCancel: () => c.pressed.value = false,
-                        onTap: () {
-                          if (!c.busy.value) c.reward();
-                        },
+                        onTapDown: (_) => c.beginPress(),
+                        onTapCancel: c.cancelPress,
+                        onTap: c.reward,
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 100),
                           width: 200,
@@ -211,10 +197,7 @@ class LottiePage extends GetView<LottieController> {
                 left: 16,
                 child: Obx(() {
                   final done = c.todayDone.value;
-                  final mini = c.selected.value.isMini;
-                  final progress = mini
-                      ? '${done ? 5 : c.step.value}/5 steps'
-                      : '${done ? 1 : 0}/1 completed';
+                  final progress = c.progressLabel;
                   return AnimatedContainer(
                     duration: const Duration(milliseconds: 250),
                     padding: const EdgeInsets.symmetric(

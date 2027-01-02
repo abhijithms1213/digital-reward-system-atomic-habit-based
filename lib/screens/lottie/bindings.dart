@@ -1,4 +1,4 @@
-import 'package:drewardsystem/screens/lottie/controller.dart';
+import 'package:drewardsystem/screens/lottie/viewmodel/lottie_controller.dart';
 import 'package:get/get.dart';
 
 class LottieBindings extends Bindings {

@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:just_audio/just_audio.dart';
 
-import '../../core/constants/app_assets.dart';
-import '../../core/audio_policy.dart';
-import '../tracker/store.dart';
-import 'model/habit_models.dart';
+import '../../../core/constants/app_assets.dart';
+import '../../../core/audio_policy.dart';
+import '../../tracker/store.dart';
+import '../model/habit_models.dart';
 
 class LottieController extends GetxController with GetTickerProviderStateMixin {
   static const miniEarnSoundDelay = Duration(milliseconds: 800);
@@ -44,6 +44,34 @@ class LottieController extends GetxController with GetTickerProviderStateMixin {
   late final loader = _animation(2000);
   late final arrow = _animation(1000);
   late final tiles = List.generate(5, (i) => _animation(i == 4 ? 2000 : 900));
+
+  bool get canPress => !busy.value || !selected.value.isMini;
+
+  String get actionLabel {
+    if (!selected.value.isMini) return 'Complete habit';
+    if (step.value == tiles.length) return 'Reset tasks';
+    return 'Complete task ${step.value + 1}/${tiles.length}';
+  }
+
+  String get progressLabel {
+    final done = todayDone.value;
+    if (!selected.value.isMini) return '${done ? 1 : 0}/1 completed';
+    return '${done ? tiles.length : step.value}/${tiles.length} steps';
+  }
+
+  void beginPress() {
+    if (canPress) {
+      pressVisual(playSound: busy.value, mini: selected.value.isMini);
+    }
+  }
+
+  void cancelPress() => pressed.value = false;
+
+  void configureDuration(Categories category, Duration duration) {
+    if (category == selected.value && category.modeName == 'default') {
+      habit.duration = duration;
+    }
+  }
 
   void pressVisual({bool playSound = false, bool mini = false}) {
     pressed.value = true;

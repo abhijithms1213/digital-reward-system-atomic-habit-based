@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:drewardsystem/main.dart';
 import 'package:drewardsystem/screens/tracker/rush_mode.dart';
-import 'package:drewardsystem/screens/lottie/controller.dart';
+import 'package:drewardsystem/screens/lottie/viewmodel/lottie_controller.dart';
 import 'package:drewardsystem/screens/tracker/store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

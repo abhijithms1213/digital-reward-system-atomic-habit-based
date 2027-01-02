@@ -6,7 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'dart:io';
-import 'package:drewardsystem/screens/lottie/controller.dart';
+import 'package:drewardsystem/screens/lottie/viewmodel/lottie_controller.dart';
 import 'package:drewardsystem/screens/lottie/model/habit_models.dart';
 import 'package:drewardsystem/screens/tracker/store.dart';
 import 'package:drewardsystem/screens/habit_form/view/add_habit_page.dart';

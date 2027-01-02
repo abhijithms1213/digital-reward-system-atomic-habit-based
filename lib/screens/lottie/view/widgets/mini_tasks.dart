@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:lottie/lottie.dart';
 
-import '../../../core/constants/app_assets.dart';
-import '../controller.dart';
+import '../../../../core/constants/app_assets.dart';
+import '../../viewmodel/lottie_controller.dart';
 
 class WidgetMiniTasks extends GetView<LottieController> {
   const WidgetMiniTasks({super.key, required this.lottieFile});
