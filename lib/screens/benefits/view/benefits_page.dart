@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart' show GetBuilder;
 import 'package:drewardsystem/screens/benefits/viewmodel/benefits_controller.dart';
 import 'package:drewardsystem/screens/benefits/model/benefits_progress.dart';
-import 'package:drewardsystem/screens/tracker/store.dart';
+import 'package:drewardsystem/core/storage/habit_store.dart';
 
 const _green = Color(0xff00794c);
 const _mint = Color(0xff00b96b);

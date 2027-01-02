@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:just_audio/just_audio.dart';
 import '../../zen/service/zen_service.dart';
-import '../../tracker/task_notifications.dart';
+import 'package:drewardsystem/core/notifications/task_notifications.dart';
 import '../model/challenge_session.dart';
 
 class ChallengeController extends ChangeNotifier with WidgetsBindingObserver {

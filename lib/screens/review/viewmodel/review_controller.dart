@@ -2,8 +2,8 @@ import 'dart:async';
 import 'package:drewardsystem/screens/review/model/review_item.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
-import 'package:drewardsystem/screens/tracker/store.dart';
-import 'package:drewardsystem/screens/tracker/reminders.dart';
+import 'package:drewardsystem/core/storage/habit_store.dart';
+import 'package:drewardsystem/core/notifications/habit_reminders.dart';
 
 Future<bool> scheduleReviews(List<int> times) async {
   final reminders = HabitReminders.instance;

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:drewardsystem/screens/lottie/viewmodel/lottie_controller.dart';
 import 'package:drewardsystem/screens/lottie/model/habit_models.dart';
-import 'package:drewardsystem/screens/tracker/store.dart';
+import 'package:drewardsystem/core/storage/habit_store.dart';
 import 'package:drewardsystem/screens/habit_form/view/add_habit_page.dart';
 import 'package:drewardsystem/screens/home/view/widgets/habit_tile.dart';
 import 'package:drewardsystem/screens/home/viewmodel/home_controller.dart';

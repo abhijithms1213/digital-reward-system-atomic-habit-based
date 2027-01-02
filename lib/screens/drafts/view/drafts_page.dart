@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:drewardsystem/screens/habit_form/view/add_habit_page.dart';
-import '../../tracker/store.dart';
+import 'package:drewardsystem/core/storage/habit_store.dart';
 import '../viewmodel/drafts_controller.dart';
 
 class DraftsPage extends StatefulWidget {

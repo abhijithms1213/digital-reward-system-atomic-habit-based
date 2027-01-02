@@ -2,7 +2,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'dart:io';
-import 'package:drewardsystem/screens/tracker/store.dart';
+import 'package:drewardsystem/core/storage/habit_store.dart';
 import '../../zen/service/zen_service.dart';
 import '../viewmodel/habit_settings_controller.dart';
 

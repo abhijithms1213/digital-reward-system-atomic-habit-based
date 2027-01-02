@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
-import 'reminders.dart';
+import 'habit_reminders.dart';
 
 class TaskNotifications {
   static const countdown = 2147483646;

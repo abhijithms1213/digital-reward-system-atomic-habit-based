@@ -6,7 +6,7 @@ import 'package:just_audio/just_audio.dart';
 
 import '../../../core/constants/app_assets.dart';
 import '../../../core/audio_policy.dart';
-import '../../tracker/store.dart';
+import 'package:drewardsystem/core/storage/habit_store.dart';
 import '../model/habit_models.dart';
 
 class LottieController extends GetxController with GetTickerProviderStateMixin {

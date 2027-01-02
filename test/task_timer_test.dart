@@ -1,6 +1,6 @@
 import 'package:drewardsystem/screens/challenge/view/challenge_page.dart';
 import 'package:drewardsystem/screens/home/view/home_page.dart';
-import 'package:drewardsystem/screens/tracker/store.dart';
+import 'package:drewardsystem/core/storage/habit_store.dart';
 import 'package:hive/hive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';

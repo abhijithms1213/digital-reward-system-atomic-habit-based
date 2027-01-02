@@ -2,8 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
 import 'package:path_provider/path_provider.dart';
 
-import '../lottie/model/habit_models.dart';
-import 'reminders.dart';
+import '../../screens/lottie/model/habit_models.dart';
+import '../notifications/habit_reminders.dart';
 
 class HabitStore {
   HabitStore(this.box);
