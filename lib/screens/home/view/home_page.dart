@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:drewardsystem/screens/home/home_ui.dart';
+import 'package:drewardsystem/screens/home/view/widgets/home_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:drewardsystem/screens/lottie/viewmodel/lottie_controller.dart';
@@ -428,9 +428,8 @@ class _TrackerPageState extends State<TrackerPage> {
                                     builder: (_) => DraftsPage(store: store),
                                   ),
                                 );
-                            if (mounted && result == 'challenge') {
+                            if (mounted && result == 'challenge')
                               await ensureReview(store);
-                            }
                             if (mounted) setState(() {});
                           },
                         ),
@@ -438,7 +437,7 @@ class _TrackerPageState extends State<TrackerPage> {
                         Expanded(child: week),
                       ],
                     ),
-                    SizedBox(height: 10),
+                    const SizedBox(height: 10),
                   ],
                 )
               : Center(child: week),
