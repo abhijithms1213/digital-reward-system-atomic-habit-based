@@ -229,12 +229,19 @@ class HomeDock extends StatelessWidget {
   final ValueChanged<int> onChanged;
   final VoidCallback? onAdd;
 
-  static const _labels = ['Habits', 'Benefits', 'M/y', 'Settings'];
+  static const _labels = [
+    'Habits',
+    'Benefits',
+    'M/y',
+    'Quick goals',
+    'Settings',
+  ];
   static const _icons = [
     Icons.check_circle_rounded,
     Icons.view_day_rounded,
     Icons.hub_outlined,
     Icons.checklist_rounded,
+    Icons.settings_rounded,
   ];
 
   @override
@@ -249,7 +256,7 @@ class HomeDock extends StatelessWidget {
               heightFactor: 1,
               child: Container(
                 height: 54,
-                constraints: const BoxConstraints(maxWidth: 192),
+                constraints: const BoxConstraints(maxWidth: 340),
                 padding: const EdgeInsets.all(5),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
@@ -276,26 +283,27 @@ class HomeDock extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 8),
-          SizedBox.square(
-            dimension: 50,
-            child: onAdd == null
-                ? null
-                : FloatingActionButton(
-                    tooltip: 'Add habit',
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    elevation: 3,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      side: BorderSide(
-                        color: Colors.white.withValues(alpha: .8),
+          if (onAdd != null) const SizedBox(width: 8),
+          if (onAdd != null)
+            SizedBox.square(
+              dimension: 50,
+              child: onAdd == null
+                  ? null
+                  : FloatingActionButton(
+                      tooltip: 'Add habit',
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      elevation: 3,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        side: BorderSide(
+                          color: Colors.white.withValues(alpha: .8),
+                        ),
                       ),
+                      onPressed: onAdd,
+                      child: const Icon(Icons.add_rounded, size: 26),
                     ),
-                    onPressed: onAdd,
-                    child: const Icon(Icons.add_rounded, size: 26),
-                  ),
-          ),
+            ),
         ],
       ),
     );

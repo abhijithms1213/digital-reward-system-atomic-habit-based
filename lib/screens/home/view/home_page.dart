@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../quick_goals/view/quick_goals_page.dart';
 import 'package:drewardsystem/screens/home/view/widgets/home_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -218,6 +219,8 @@ class _TrackerPageState extends State<TrackerPage> {
             )
           : null,
       body: navIndex == 3
+          ? const QuickGoalsPage()
+          : navIndex == 4
           ? const SettingsPage()
           : SafeArea(
               bottom: navIndex != 0,
