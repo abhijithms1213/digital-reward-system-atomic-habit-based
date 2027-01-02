@@ -188,13 +188,19 @@ class HabitTile extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         Tooltip(
-          message: 'Open reward for $name',
+          message: model.done
+              ? 'Completed today. Open reward for $name'
+              : 'Open reward for $name',
           child: FilledButton(
             onPressed: open,
             onLongPress: reset,
             style: FilledButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
+              backgroundColor: model.done
+                  ? const Color(0xffe7f5ee)
+                  : AppColors.primary,
+              foregroundColor: model.done
+                  ? AppColors.primaryDark
+                  : Colors.white,
               minimumSize: const Size(0, 36),
               padding: const EdgeInsets.symmetric(horizontal: 14),
               shape: const StadiumBorder(),
@@ -204,15 +210,22 @@ class HabitTile extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  'Go to',
-                  style: GoogleFonts.inter(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
+                model.done
+                    ? SizedBox.shrink()
+                    : Text(
+                        'Go to',
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                model.done ? SizedBox.shrink() : const SizedBox(width: 5),
+                Icon(
+                  model.done
+                      ? Icons.check_rounded
+                      : Icons.arrow_forward_rounded,
+                  size: 16,
                 ),
-                const SizedBox(width: 5),
-                const Icon(Icons.arrow_forward_rounded, size: 16),
               ],
             ),
           ),
@@ -317,34 +330,36 @@ class HabitTile extends StatelessWidget {
 
   Widget _dayBox(DateTime day, Color accent) {
     final checked = model.isChecked(day);
-    final filled = checked || day == model.today;
+    final isToday = day == model.today;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 180),
       width: 34,
       height: 34,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: filled ? accent : Colors.white.withValues(alpha: .65),
+        color: checked ? accent : Colors.white.withValues(alpha: .65),
         borderRadius: BorderRadius.circular(11),
         border: Border.all(
-          color: filled ? accent : const Color(0xffd3d9e2),
-          width: 1.5,
+          color: checked || isToday ? accent : const Color(0xffd3d9e2),
+          width: isToday && !checked ? 2 : 1.5,
         ),
         boxShadow: [
-          if (filled)
+          if (checked)
             BoxShadow(color: accent.withValues(alpha: .35), blurRadius: 9),
         ],
       ),
-      child: checked
-          ? const Icon(Icons.check_rounded, color: Colors.white, size: 22)
-          : Text(
-              '${day.day}',
-              style: GoogleFonts.inter(
-                fontSize: 13,
-                fontWeight: filled ? FontWeight.w700 : FontWeight.w500,
-                color: filled ? Colors.white : AppColors.textPrimary,
-              ),
-            ),
+      child: Text(
+        '${day.day}',
+        style: GoogleFonts.inter(
+          fontSize: 13,
+          fontWeight: checked || isToday ? FontWeight.w700 : FontWeight.w500,
+          color: checked
+              ? Colors.white
+              : isToday
+              ? accent
+              : AppColors.textPrimary,
+        ),
+      ),
     );
   }
 }
