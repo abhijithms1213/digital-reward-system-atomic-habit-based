@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:drewardsystem/screens/home/home_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:drewardsystem/screens/lottie/viewmodel/lottie_controller.dart';
@@ -189,171 +190,39 @@ class _TrackerPageState extends State<TrackerPage> {
     }
   }
 
-  Widget _bottomDock() {
-    const green = Color(0xff00b96b);
-    const ink = Color(0xff082b20);
-    const labels = ['Habits', 'Benefits', 'Settings'];
-    const icons = [
-      Icons.check_circle_rounded,
-      Icons.view_agenda_rounded,
-      Icons.settings_rounded,
-    ];
-    return SafeArea(
-      top: false,
-      minimum: const EdgeInsets.fromLTRB(12, 8, 12, 16),
-      child: Row(
-        children: [
-          Expanded(
-            child: Center(
-              heightFactor: 1,
-              child: Container(
-                constraints: const BoxConstraints(maxWidth: 224),
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(40),
-                  border: Border.all(
-                    color: green.withValues(alpha: .5),
-                    width: 1.5,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: green.withValues(alpha: .16),
-                      blurRadius: 18,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    for (var i = 0; i < labels.length; i++)
-                      Expanded(
-                        flex: i == navIndex ? 2 : 1,
-                        child: Semantics(
-                          selected: i == navIndex,
-                          button: true,
-                          child: Tooltip(
-                            message: labels[i],
-                            excludeFromSemantics: i == navIndex,
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 180),
-                              height: 48,
-                              decoration: BoxDecoration(
-                                color: i == navIndex
-                                    ? green
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(30),
-                                boxShadow: [
-                                  if (i == navIndex)
-                                    BoxShadow(
-                                      color: green.withValues(alpha: .3),
-                                      blurRadius: 10,
-                                    ),
-                                ],
-                              ),
-                              child: Material(
-                                color: Colors.transparent,
-                                child: InkWell(
-                                  customBorder: const StadiumBorder(),
-                                  onTap: () => setState(() => navIndex = i),
-                                  child: Center(
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            icons[i],
-                                            size: 21,
-                                            color: i == navIndex
-                                                ? ink
-                                                : Colors.blueGrey.shade600,
-                                          ),
-                                          if (i == navIndex) ...[
-                                            const SizedBox(width: 6),
-                                            Text(
-                                              labels[i],
-                                              style: const TextStyle(
-                                                color: ink,
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                            ),
-                                          ],
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          SizedBox.square(
-            dimension: 54,
-            child: navIndex != 0
-                ? null
-                : FutureBuilder<HabitStore>(
-                    future: database,
-                    builder: (_, snapshot) => snapshot.hasData
-                        ? FloatingActionButton(
-                            tooltip: 'Add habit',
-                            backgroundColor: green,
-                            foregroundColor: ink,
-                            elevation: 2,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            onPressed: () => edit(snapshot.requireData),
-                            child: const Icon(Icons.add_rounded, size: 28),
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: navIndex == 0
-          ? AppBar(
+    final isHome = widget.mode == null;
+    final scaffold = Scaffold(
+      // Lets the habit list scroll behind the floating nav bar.
+      extendBody: isHome && navIndex == 0,
+      backgroundColor: isHome ? Colors.transparent : Colors.white,
+      appBar: isHome
+          ? null
+          : AppBar(
               backgroundColor: Colors.white,
-              title: Text(
-                widget.mode == null ? 'My habits' : 'Habit tracker',
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
               surfaceTintColor: Colors.transparent,
-              actions: widget.mode == null
-                  ? [
-                      const Text('QuickMode', style: TextStyle(fontSize: 12)),
-                      ValueListenableBuilder<bool>(
-                        valueListenable: RushMode.enabled,
-                        builder: (_, value, __) => Switch(
-                          value: value,
-                          onChanged: (enabled) =>
-                              RushMode.enabled.value = enabled,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                    ]
-                  : null,
+              title: const Text(
+                'Habit tracker',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+      bottomNavigationBar: isHome
+          ? FutureBuilder<HabitStore>(
+              future: database,
+              builder: (_, snapshot) => HomeDock(
+                index: navIndex,
+                onChanged: (i) => setState(() => navIndex = i),
+                onAdd: navIndex == 0 && snapshot.hasData
+                    ? () => edit(snapshot.requireData)
+                    : null,
+              ),
             )
           : null,
-      bottomNavigationBar: widget.mode == null ? _bottomDock() : null,
       body: navIndex == 2
           ? const SettingsPage()
           : SafeArea(
+              bottom: navIndex != 0,
               child: FutureBuilder<HabitStore>(
                 future: database,
                 builder: (context, snapshot) {
@@ -377,6 +246,7 @@ class _TrackerPageState extends State<TrackerPage> {
               ),
             ),
     );
+    return isHome ? HomeBackground(child: scaffold) : scaffold;
   }
 
   Future<void> openReward(HabitStore store, int id) async {
@@ -529,99 +399,89 @@ class _TrackerPageState extends State<TrackerPage> {
 
     final snapshot = home.load(store);
     final ids = snapshot.ids;
-    final completed = snapshot.completed;
     final days = snapshot.days;
     final start = days.first;
-    final current = snapshot.current;
     final dates = MaterialLocalizations.of(context);
+
+    final week = WeekSelector(
+      label:
+          '${dates.formatShortMonthDay(start)} – ${dates.formatShortMonthDay(days.last)}',
+      onPrevious: () => setState(() => home.moveWeek(start, -1)),
+      onToday: () => setState(home.showToday),
+      onNext: start.isBefore(snapshot.current)
+          ? () => setState(() => home.moveWeek(start, 1))
+          : null,
+    );
+
     return Column(
       children: [
+        HomeHeader(quickMode: RushMode.enabled),
         Padding(
-          padding: const EdgeInsets.fromLTRB(22, 8, 22, 0),
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              Text(
-                '$completed of ${ids.length} today',
-                style: const TextStyle(color: Colors.black54),
-              ),
-              const Chip(
-                avatar: Icon(Icons.grid_view_rounded, size: 16),
-                label: Text('All habits'),
-                side: BorderSide.none,
-              ),
-              if (snapshot.drafts > 0)
-                TextButton.icon(
-                  onPressed: () async {
-                    final result = await Navigator.of(context).push<String>(
-                      MaterialPageRoute(
-                        builder: (_) => DraftsPage(store: store),
-                      ),
-                    );
-                    if (mounted && result == 'challenge') {
-                      await ensureReview(store);
-                    }
-                    if (mounted) setState(() {});
-                  },
-                  icon: const Icon(Icons.edit_note_rounded, size: 18),
-                  label: Text('Drafts (${snapshot.drafts})'),
-                ),
-            ],
-          ),
-        ),
-        Row(
-          children: [
-            IconButton(
-              tooltip: 'Previous week',
-              onPressed: () => setState(() => home.moveWeek(start, -1)),
-              icon: const Icon(Icons.chevron_left),
-            ),
-            Expanded(
-              child: TextButton(
-                onPressed: () => setState(home.showToday),
-                child: Text(
-                  '${dates.formatShortDate(start)} – ${dates.formatShortDate(days.last)}',
-                  style: const TextStyle(color: Colors.black54),
-                ),
-              ),
-            ),
-            IconButton(
-              tooltip: 'Next week',
-              onPressed: start.isBefore(current)
-                  ? () => setState(() => home.moveWeek(start, 1))
-                  : null,
-              icon: const Icon(Icons.chevron_right),
-            ),
-          ],
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: snapshot.drafts > 0
+              ? Column(
+                  children: [
+                    Row(
+                      children: [
+                        DraftsPill(
+                          count: snapshot.drafts,
+                          onTap: () async {
+                            final result = await Navigator.of(context)
+                                .push<String>(
+                                  MaterialPageRoute(
+                                    builder: (_) => DraftsPage(store: store),
+                                  ),
+                                );
+                            if (mounted && result == 'challenge') {
+                              await ensureReview(store);
+                            }
+                            if (mounted) setState(() {});
+                          },
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(child: week),
+                      ],
+                    ),
+                    SizedBox(height: 10),
+                  ],
+                )
+              : Center(child: week),
         ),
         Expanded(
           child: ids.isEmpty
               ? const Center(
                   child: Text('Add your first habit to start tracking.'),
                 )
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                  itemCount: ids.length,
-                  itemBuilder: (context, index) {
-                    final id = ids[index];
-                    final model = snapshot.tile(store, index);
-                    return HabitTile(
-                      key: ValueKey(id),
-                      model: model,
-                      index: index,
-                      open: () => gotoHabit(store, id, model.name),
-                      reset: () => resetHabitState(store, id, model.name),
-                      edit: () => edit(store, id),
-                      settings: () => showHabitSettings(context, store, id),
-                      remove: () => remove(store, id, model.name),
-                      logProgress: () => logProgress(store, id, snapshot.today),
-                      check: (day, value) =>
-                          save(() => HomeActions(store).check(id, day, value)),
-                    );
-                  },
+              : Builder(
+                  builder: (context) => ListView.builder(
+                    // Extra bottom space so the last card can clear the nav bar.
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      18,
+                      16,
+                      16 + MediaQuery.paddingOf(context).bottom,
+                    ),
+                    itemCount: ids.length,
+                    itemBuilder: (_, index) {
+                      final id = ids[index];
+                      final model = snapshot.tile(store, index);
+                      return HabitTile(
+                        key: ValueKey(id),
+                        model: model,
+                        index: index,
+                        open: () => gotoHabit(store, id, model.name),
+                        reset: () => resetHabitState(store, id, model.name),
+                        edit: () => edit(store, id),
+                        settings: () => showHabitSettings(context, store, id),
+                        remove: () => remove(store, id, model.name),
+                        logProgress: () =>
+                            logProgress(store, id, snapshot.today),
+                        check: (day, value) => save(
+                          () => HomeActions(store).check(id, day, value),
+                        ),
+                      );
+                    },
+                  ),
                 ),
         ),
       ],
