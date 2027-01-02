@@ -1,6 +1,6 @@
-import 'package:drewardsystem/core/theme/colors.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:drewardsystem/core/theme/colors.dart';
 
 abstract final class AppTheme {
   static const danger = Color(0xffe5484d);
@@ -79,9 +79,70 @@ abstract final class AppTheme {
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: Colors.white,
+        modalBackgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
+        modalBarrierColor: Color(0x73082b20),
+        showDragHandle: true,
+        dragHandleColor: AppColors.mint,
+        dragHandleSize: Size(44, 5),
+        clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+        ),
+      ),
+      timePickerTheme: TimePickerThemeData(
+        backgroundColor: Colors.white,
+        dialBackgroundColor: AppColors.background,
+        dialHandColor: AppColors.primary,
+        hourMinuteColor: AppColors.background,
+        hourMinuteTextColor: AppColors.textPrimary,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      ),
+      datePickerTheme: DatePickerThemeData(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        headerBackgroundColor: AppColors.background,
+        headerForegroundColor: AppColors.textPrimary,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: const WidgetStatePropertyAll(Colors.white),
+        trackColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? AppColors.primary
+              : const Color(0xffd3d9e2),
+        ),
+        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+      ),
+      checkboxTheme: CheckboxThemeData(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+      ),
+      sliderTheme: const SliderThemeData(
+        activeTrackColor: AppColors.primary,
+        inactiveTrackColor: AppColors.mint,
+        thumbColor: AppColors.primary,
+      ),
+      chipTheme: base.chipTheme.copyWith(
+        backgroundColor: Colors.white,
+        selectedColor: AppColors.mint,
+        checkmarkColor: AppColors.primaryDark,
+        side: const BorderSide(color: AppColors.mint),
+        shape: const StadiumBorder(),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.primaryDark,
+          side: const BorderSide(color: AppColors.mint, width: 1.5),
+          shape: const StadiumBorder(),
+          textStyle: button,
+        ),
+      ),
+      listTileTheme: const ListTileThemeData(iconColor: AppColors.primaryDark),
+      dividerTheme: const DividerThemeData(color: AppColors.background),
+      tooltipTheme: TooltipThemeData(
+        decoration: BoxDecoration(
+          color: AppColors.textPrimary,
+          borderRadius: BorderRadius.circular(10),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -116,6 +177,38 @@ SnackBar appSnack(String message, {SnackType type = SnackType.info}) {
         const SizedBox(width: 10),
         Expanded(child: Text(message)),
       ],
+    ),
+  );
+}
+
+/// Bottom sheet with a title that stays above the keyboard and scrolls.
+Future<T?> showAppSheet<T>(
+  BuildContext context, {
+  required String title,
+  required WidgetBuilder builder,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (sheet) => SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        24 +
+            MediaQuery.viewInsetsOf(sheet).bottom +
+            MediaQuery.paddingOf(sheet).bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(title, style: Theme.of(sheet).textTheme.titleLarge),
+          const SizedBox(height: 16),
+          builder(sheet),
+        ],
+      ),
     ),
   );
 }
