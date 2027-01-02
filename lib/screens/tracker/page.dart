@@ -6,18 +6,19 @@ import 'package:file_picker/file_picker.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'dart:io';
-import '../lottie/controller.dart';
-import '../lottie/model/habit_models.dart';
-import 'store.dart';
-import 'add_habit_page.dart';
-import 'habit_style.dart';
-import 'drafts_page.dart';
-import 'review.dart';
-import 'benefits.dart';
-import '../settings/page.dart';
-import 'challenge_page.dart';
-import 'rush_mode.dart';
-import 'zen_mode.dart';
+import 'package:drewardsystem/screens/lottie/controller.dart';
+import 'package:drewardsystem/screens/lottie/model/habit_models.dart';
+import 'package:drewardsystem/screens/tracker/store.dart';
+import 'package:drewardsystem/screens/tracker/add_habit_page.dart';
+import 'package:drewardsystem/screens/home/view/widgets/habit_tile.dart';
+import 'package:drewardsystem/screens/home/viewmodel/home_controller.dart';
+import 'package:drewardsystem/screens/tracker/drafts_page.dart';
+import 'package:drewardsystem/screens/tracker/review.dart';
+import 'package:drewardsystem/screens/tracker/benefits.dart';
+import 'package:drewardsystem/screens/settings/page.dart';
+import 'package:drewardsystem/screens/tracker/challenge_page.dart';
+import 'package:drewardsystem/screens/tracker/rush_mode.dart';
+import 'package:drewardsystem/screens/tracker/zen_mode.dart';
 
 class TrackerPage extends StatefulWidget {
   const TrackerPage({super.key, this.store, this.mode});
@@ -32,7 +33,7 @@ class _TrackerPageState extends State<TrackerPage> {
   late Future<HabitStore> database = widget.store == null
       ? HabitStore.open()
       : Future.value(widget.store);
-  DateTime? week;
+  final home = HomeController();
   bool monthView = false;
   int navIndex = 0;
   Timer? midnight;
@@ -969,6 +970,7 @@ class _TrackerPageState extends State<TrackerPage> {
           'amounts': <String, dynamic>{},
         });
       }
+      if (!mounted) return;
       final reviewRow = store.box.get(id)!;
       if (reviewsToday(reviewRow) >= 2) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1088,31 +1090,13 @@ class _TrackerPageState extends State<TrackerPage> {
   Widget tracker(HabitStore store) {
     if (widget.mode != null) return focusedTracker(store);
 
-    const green = Color(0xff00b96b);
-    final today = DateUtils.dateOnly(DateTime.now());
-    final current = DateUtils.addDaysToDate(today, 1 - today.weekday);
-    final start = week ?? current;
-    final days = List.generate(7, (i) => DateUtils.addDaysToDate(start, i));
+    final snapshot = home.load(store);
+    final ids = snapshot.ids;
+    final completed = snapshot.completed;
+    final days = snapshot.days;
+    final start = days.first;
+    final current = snapshot.current;
     final dates = MaterialLocalizations.of(context);
-    final ids = [...store.habitIds]
-      ..sort((a, b) {
-        final aReview = store.box.get(a)?['mode'] == reviewMode;
-        final bReview = store.box.get(b)?['mode'] == reviewMode;
-        if (aReview == bReview) return 0;
-        return aReview ? -1 : 1;
-      });
-    final completed = ids
-        .where(
-          (id) => store.box.get(id)!['days'].contains(HabitStore.dayKey(today)),
-        )
-        .length;
-    const accents = [
-      Color(0xffd78951),
-      Color(0xffe47b68),
-      Color(0xff8f79c8),
-      Color(0xff4c9b87),
-      Color(0xff669bd1),
-    ];
     return Column(
       children: [
         Padding(
@@ -1132,7 +1116,7 @@ class _TrackerPageState extends State<TrackerPage> {
                 label: Text('All habits'),
                 side: BorderSide.none,
               ),
-              if (store.draftIds.isNotEmpty)
+              if (snapshot.drafts > 0)
                 TextButton.icon(
                   onPressed: () async {
                     final result = await Navigator.of(context).push<String>(
@@ -1146,7 +1130,7 @@ class _TrackerPageState extends State<TrackerPage> {
                     if (mounted) setState(() {});
                   },
                   icon: const Icon(Icons.edit_note_rounded, size: 18),
-                  label: Text('Drafts (${store.draftIds.length})'),
+                  label: Text('Drafts (${snapshot.drafts})'),
                 ),
             ],
           ),
@@ -1155,13 +1139,12 @@ class _TrackerPageState extends State<TrackerPage> {
           children: [
             IconButton(
               tooltip: 'Previous week',
-              onPressed: () =>
-                  setState(() => week = DateUtils.addDaysToDate(start, -7)),
+              onPressed: () => setState(() => home.moveWeek(start, -1)),
               icon: const Icon(Icons.chevron_left),
             ),
             Expanded(
               child: TextButton(
-                onPressed: () => setState(() => week = null),
+                onPressed: () => setState(home.showToday),
                 child: Text(
                   '${dates.formatShortDate(start)} – ${dates.formatShortDate(days.last)}',
                   style: const TextStyle(color: Colors.black54),
@@ -1171,8 +1154,7 @@ class _TrackerPageState extends State<TrackerPage> {
             IconButton(
               tooltip: 'Next week',
               onPressed: start.isBefore(current)
-                  ? () =>
-                        setState(() => week = DateUtils.addDaysToDate(start, 7))
+                  ? () => setState(() => home.moveWeek(start, 1))
                   : null,
               icon: const Icon(Icons.chevron_right),
             ),
@@ -1188,262 +1170,19 @@ class _TrackerPageState extends State<TrackerPage> {
                   itemCount: ids.length,
                   itemBuilder: (context, index) {
                     final id = ids[index];
-                    final row = store.box.get(id)!;
-                    final name = row['name'] as String;
-                    final checked = Set<String>.from(row['days']);
-                    final done = checked.contains(HabitStore.dayKey(today));
-                    final accent = row['color'] is int
-                        ? Color(row['color'] as int)
-                        : accents[index % accents.length];
-                    final base = row['baseMode'] ?? row['mode'];
-                    final icon =
-                        HabitStyle.icons[row['icon']] ??
-                        switch (base) {
-                          'reading' => Icons.auto_stories_rounded,
-                          'workout' => Icons.fitness_center_rounded,
-                          'Dev' => Icons.code_rounded,
-                          'med' => Icons.spa_rounded,
-                          'morning' => Icons.wb_sunny_rounded,
-                          'night' => Icons.nightlight_round,
-                          _ => Icons.emoji_events_rounded,
-                        };
-                    final streak = HabitStore.streak(checked, today);
-                    return Container(
+                    final model = snapshot.tile(store, index);
+                    return HabitTile(
                       key: ValueKey(id),
-                      margin: const EdgeInsets.only(bottom: 16),
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(
-                          color: accent.withValues(alpha: .35),
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: accent.withValues(alpha: .07),
-                            blurRadius: 20,
-                            offset: const Offset(0, 5),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                width: 48,
-                                height: 48,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: accent.withValues(alpha: .15),
-                                ),
-                                child: Icon(icon, color: accent, size: 26),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      name,
-                                      style: const TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      '🔥 Streak: $streak',
-                                      style: const TextStyle(
-                                        color: Colors.black54,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              GestureDetector(
-                                onLongPress: () =>
-                                    resetHabitState(store, id, name),
-                                child: Semantics(
-                                  label: 'Done $name',
-                                  onTap: () => gotoHabit(store, id, name),
-                                  excludeSemantics: true,
-                                  button: true,
-                                  child: Tooltip(
-                                    message: 'Open reward for $name',
-                                    child: FilledButton(
-                                      style: FilledButton.styleFrom(
-                                        backgroundColor: done
-                                            ? green
-                                            : const Color(0xffeef5f1),
-                                        foregroundColor: done
-                                            ? Colors.white
-                                            : const Color(0xff318562),
-                                        minimumSize: const Size(48, 52),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                        ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            16,
-                                          ),
-                                        ),
-                                      ),
-                                      onPressed: () =>
-                                          gotoHabit(store, id, name),
-                                      child: const Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(Icons.arrow_right_alt, size: 24),
-                                          Text(
-                                            'Goto',
-                                            style: TextStyle(fontSize: 10),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              SizedBox(
-                                width: 28,
-                                child: PopupMenuButton<String>(
-                                  padding: EdgeInsets.zero,
-                                  onSelected: (action) {
-                                    if (action == 'Edit') {
-                                      edit(store, id);
-                                    } else if (action ==
-                                        'Additional settings') {
-                                      additionalSettings(store, id);
-                                    } else if (action == 'Delete') {
-                                      remove(store, id, name);
-                                    }
-                                  },
-                                  itemBuilder: (_) => [
-                                    for (final action in [
-                                      'Edit',
-                                      if (row['challenge'] is Map)
-                                        'Additional settings',
-                                      if (row['mode'] == null ||
-                                          row['custom'] == true)
-                                        'Delete',
-                                    ])
-                                      PopupMenuItem(
-                                        value: action,
-                                        child: Text(action),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          if (row['kind'] != null) ...[
-                            const SizedBox(height: 10),
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                row['mode'] == reviewMode
-                                    ? '${reviewsToday(row)}/2 check-ins today · ${row['seconds']} sec'
-                                    : habitSummary(row, checked, days),
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.black54,
-                                ),
-                              ),
-                            ),
-                            if (row['kind'] == 'measurable' ||
-                                row['repeat'] == 'multiple')
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: TextButton.icon(
-                                  onPressed: () =>
-                                      logProgress(store, id, today),
-                                  icon: const Icon(Icons.add_chart, size: 16),
-                                  label: Text(
-                                    'Log progress · ${row['amounts']?[HabitStore.dayKey(today)] ?? 0} ${row['unit']}',
-                                  ),
-                                ),
-                              ),
-                          ],
-                          const SizedBox(height: 20),
-                          Row(
-                            children: [
-                              for (final day in days)
-                                Expanded(
-                                  child: Column(
-                                    children: [
-                                      Text(
-                                        dates.narrowWeekdays[day.weekday % 7],
-                                        style: const TextStyle(
-                                          fontSize: 11,
-                                          color: Colors.black45,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Container(
-                                        decoration: BoxDecoration(
-                                          color: accent.withValues(alpha: .07),
-                                          borderRadius: BorderRadius.circular(
-                                            10,
-                                          ),
-                                          border: Border.all(
-                                            color: day == today
-                                                ? accent
-                                                : Colors.transparent,
-                                          ),
-                                        ),
-                                        child: Checkbox(
-                                          semanticLabel:
-                                              '$name ${HabitStore.dayKey(day)}',
-                                          value: checked.contains(
-                                            HabitStore.dayKey(day),
-                                          ),
-                                          activeColor: accent,
-                                          side: BorderSide(
-                                            color: accent.withValues(alpha: .3),
-                                          ),
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              5,
-                                            ),
-                                          ),
-                                          materialTapTargetSize:
-                                              MaterialTapTargetSize.shrinkWrap,
-                                          visualDensity: VisualDensity.compact,
-                                          onChanged:
-                                              row['mode'] == reviewMode ||
-                                                  day.isAfter(today)
-                                              ? null
-                                              : (value) => save(
-                                                  () => store.check(
-                                                    id,
-                                                    day,
-                                                    value!,
-                                                  ),
-                                                ),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        '${day.day}',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: day == today
-                                              ? FontWeight.bold
-                                              : FontWeight.normal,
-                                          color: day.isAfter(today)
-                                              ? Colors.black26
-                                              : Colors.black54,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
+                      model: model,
+                      index: index,
+                      open: () => gotoHabit(store, id, model.name),
+                      reset: () => resetHabitState(store, id, model.name),
+                      edit: () => edit(store, id),
+                      settings: () => additionalSettings(store, id),
+                      remove: () => remove(store, id, model.name),
+                      logProgress: () => logProgress(store, id, snapshot.today),
+                      check: (day, value) =>
+                          save(() => store.check(id, day, value)),
                     );
                   },
                 ),
@@ -1489,31 +1228,6 @@ class _TrackerPageState extends State<TrackerPage> {
         onTap: () => openCreation(store, draftId: id),
       ),
     );
-  }
-
-  String habitSummary(Map row, Set<String> checked, List<DateTime> days) {
-    final labels = <String>[
-      row['direction'] == 'quit' ? 'Quit habit' : 'Build habit',
-      if (row['challenge'] != null)
-        '${checked.length.clamp(0, 90)}/90 days completed',
-      if (row['repeat'] == 'weekly' && row['kind'] == 'measurable')
-        '${days.fold<double>(0, (total, day) => total + ((row['amounts']?[HabitStore.dayKey(day)] as num?)?.toDouble() ?? 0))}/${row['target']} ${row['unit']} this week'
-      else if (row['repeat'] == 'weekly')
-        '${days.where((day) => checked.contains(HabitStore.dayKey(day))).length}/${(row['target'] as num).toInt()} days this week'
-      else if (row['repeat'] == 'multiple')
-        'Multiple per day'
-      else
-        'Daily',
-      if (row['kind'] == 'measurable' && row['repeat'] != 'weekly')
-        '${row['direction'] == 'quit' ? 'Limit' : 'Goal'}: ${row['target']} ${row['unit']}',
-      ...List<String>.from(row['categories'] as List? ?? []),
-      if (row['reminderMinutes'] is int)
-        TimeOfDay(
-          hour: (row['reminderMinutes'] as int) ~/ 60,
-          minute: (row['reminderMinutes'] as int) % 60,
-        ).format(context),
-    ];
-    return labels.join(' · ');
   }
 
   Future<void> logProgress(HabitStore store, int id, DateTime day) async {
